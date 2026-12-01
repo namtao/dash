@@ -180,10 +180,77 @@
       else if (e.key === "Delete") deleteItem(selected, row?.dataset.dir === "1");
       else if (e.key === "Enter" && row?.dataset.dir === "0") openFile(selected);
     });
-    // kéo file sang Claude để nhắc tên
+    // kéo file sang Claude để nhắc tên; kéo trong cây để di chuyển (như VS Code)
+    let dragging = null;
+    let dropRow = null;
+    let expandTimer = 0;
+    const markDrop = (row) => {
+      if (dropRow === row) return;
+      dropRow?.classList.remove("drop-target");
+      dropRow = row;
+      dropRow?.classList.add("drop-target");
+      clearTimeout(expandTimer);
+      // giữ chuột trên thư mục đang đóng một lúc thì mở ra
+      if (row?.dataset.dir === "1" && !open.has(row.dataset.path))
+        expandTimer = setTimeout(() => {
+          open.add(row.dataset.path);
+          saveOpen();
+          paint();
+        }, 700);
+    };
+    // thư mục nhận: hàng thư mục, thư mục cha của hàng file, hoặc gốc khi thả vào chỗ trống
+    const dropDir = (e) => {
+      const row = e.target.closest(".tree-row[data-path]");
+      if (!row) return { dir: W.folder, row: null };
+      if (row.dataset.dir === "1") return { dir: row.dataset.path, row };
+      const dir = dirOf(row.dataset.path);
+      return { dir, row: $(`.tree-row[data-path="${CSS.escape(dir)}"]`, tree) };
+    };
+    const canMove = (from, dir) => from && dir !== from && !dir.startsWith(from + "/") && dirOf(from) !== dir;
     tree.addEventListener("dragstart", (e) => {
       const row = e.target.closest(".tree-row[data-path]");
-      if (row) e.dataTransfer.setData("text/plain", row.dataset.path);
+      if (!row) return;
+      dragging = row.dataset.path;
+      e.dataTransfer.setData("text/plain", dragging);
+      e.dataTransfer.effectAllowed = "copyMove";
+    });
+    tree.addEventListener("dragend", () => {
+      dragging = null;
+      markDrop(null);
+    });
+    tree.addEventListener("dragover", (e) => {
+      if (!dragging) return;
+      const { dir, row } = dropDir(e);
+      if (!canMove(dragging, dir)) return markDrop(null);
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      markDrop(row);
+    });
+    tree.addEventListener("dragleave", (e) => {
+      if (dragging && !tree.contains(e.relatedTarget)) markDrop(null);
+    });
+    tree.addEventListener("drop", async (e) => {
+      const from = dragging;
+      if (!from) return;
+      e.preventDefault();
+      const { dir } = dropDir(e);
+      dragging = null;
+      markDrop(null);
+      if (!canMove(from, dir)) return;
+      const to = join(dir, W.base(from));
+      if (!(await guarded(() => api("POST", "/api/files/rename", { from, to })))) return;
+      // giữ trạng thái mở rộng của thư mục đã chuyển
+      for (const p of [...open])
+        if (p === from || p.startsWith(from + "/")) {
+          open.delete(p);
+          open.add(to + p.slice(from.length));
+        }
+      open.add(dir);
+      saveOpen();
+      if (selected === from) selected = to;
+      const t = W.findTab(`file:${from}`);
+      if (t) W.closeTab(t.id, { force: false });
+      W.emit("files:changed", from);
     });
     // kéo file / thư mục từ máy đang dùng vào cây để tải lên thư mục đó
     W.uploadDropZone(tree, (row) => (!row ? W.folder : row.dataset.dir === "1" ? row.dataset.path : dirOf(row.dataset.path)));
