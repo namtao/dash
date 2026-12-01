@@ -171,7 +171,7 @@
     if (await commit(opts)) await sync("push");
   }
 
-  // Commit message do AI chạy local viết từ diff (đã stage, hoặc toàn bộ nếu chưa stage gì)
+  // Commit message do Claude Haiku viết từ diff (đã stage, hoặc toàn bộ nếu chưa stage gì)
   let generating = false;
   async function aiMessage() {
     if (generating) return;
@@ -227,7 +227,7 @@
     actions.innerHTML = `<button class="icon" data-scm="pull" title="Pull">↓</button><button class="icon" data-scm="push" title="Push">↑</button><button class="icon" data-scm="fetch" title="Fetch">⟳</button><button class="icon" data-scm="refresh" title="Refresh">↻</button>`;
     body.innerHTML = `<div class="scm-commit">
         <button class="scm-branch" data-scm="checkout" title="Switch branch"></button>
-        <div class="scm-msg-wrap"><textarea class="scm-msg" rows="3" placeholder="Message (Ctrl+Enter to commit)"></textarea><button class="icon scm-ai" data-scm="ai-msg" title="Write the message with local AI (${esc(W.keyFor("scm.aiMessage") || "")})">${W.ICON.sparkle}</button></div>
+        <div class="scm-msg-wrap"><textarea class="scm-msg" rows="3" placeholder="Message (Ctrl+Enter to commit)"></textarea><button class="icon scm-ai" data-scm="ai-msg" title="Write the message with Claude Haiku (${esc(W.keyFor("scm.aiMessage") || "")})">${W.ICON.sparkle}</button></div>
         <div class="scm-commit-row"><button class="btn primary sm scm-commit-btn" data-scm="commit">✓ Commit</button><button class="btn sm" data-scm="commit-menu" title="More commit actions">▾</button></div>
       </div><div class="scm-body"></div>`;
     const msg = $(".scm-msg", body);

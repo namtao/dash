@@ -5,7 +5,7 @@ A local workspace for the projects on this machine, meant to replace a separate 
 - real terminals running your own shell, with SSH profiles, port forwarding, saved commands and per-folder command history;
 - a file explorer and editor that also opens folders on SSH machines, with viewers for images, audio, video, PDF, CSV, Word and Markdown, and an Excel editor;
 - a **Browse Files** view to browse any folder on this machine or an SSH machine, download files or whole folders (ZIP) and upload files or folders;
-- Source Control with side-by-side git diffs and commit messages written by a local AI;
+- Source Control with side-by-side git diffs and commit messages written by Claude Haiku;
 - Claude Code chat that shows your 5-hour and weekly usage limits and keeps Claude Code up to date;
 - Claude Insights: what to improve (alerts with estimated cost, a fix, and the chats to look at), cost by day, model and project, which agents do the work, and a per-chat flow; Checks: ask Claude (haiku/sonnet/opus) how to improve using only the activity since the last check, with a timeline of past asks, token-improvement chats and weekly token reports (`~/.claude/reports/token-weekly/`)
   checks and a per-session flow timeline, read from the local Claude Code transcripts;
@@ -218,7 +218,7 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - Changes, staged changes and conflicts, each with stage, unstage and discard actions.
 - Commit (Ctrl+Enter in the message box), commit all, amend, commit & push, pull, push, fetch, switch or create a branch, and the commit history with the files of each commit.
 - Clicking a file opens a side-by-side diff (or inline) with next/previous change. In the working-tree diff the right side is editable, and Ctrl+S saves it to the file.
-- The ✦ button in the message box (Ctrl+Alt+M) asks the local AI for a Conventional Commits message, from the staged changes or, when nothing is staged, from all changes.
+- The ✦ button in the message box (Ctrl+Alt+M) asks Claude Haiku (`claude -p`) for a Conventional Commits message, from the staged changes or, when nothing is staged, from all changes.
 
 ### Claude Code
 - Uses your installed `claude` CLI and its login through the Claude Agent SDK, with your CLAUDE.md, settings, skills and MCP servers.

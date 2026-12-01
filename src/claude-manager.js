@@ -470,6 +470,19 @@ function runPrint(input, timeout = 180000, { model = "haiku", args = [] } = {}) 
   });
 }
 
+// Viết commit message từ git diff bằng Claude Haiku: không tool, không nạp setting/hook của user.
+const COMMIT_PROMPT = `You write git commit messages. Reply with only the commit message, no explanations, no code fences.
+Use the Conventional Commits format: "<type>(<optional scope>): <summary>" with type one of feat, fix, docs, style, refactor, perf, test, build, ci, chore.
+Summary in imperative mood, at most 72 characters. If the change is non-trivial, add a blank line and a short bullet list of the main changes.`;
+
+async function commitMessage(diff) {
+  const text = (await runPrint(`${COMMIT_PROMPT}\n\n<diff>\n${diff}\n</diff>`, 120000, { args: ["--tools", "", "--setting-sources", "project"] }))
+    .replace(/^```\w*\n?|```$/g, "")
+    .trim();
+  if (!text) throw err(502, "Claude returned an empty message");
+  return text;
+}
+
 async function summary(sessionId, cwd, { force = false } = {}) {
   const meta = (await sessions({ scope: "all" })).find((x) => x.sessionId === sessionId);
   const cache = readJson(SUMMARY_FILE(), {}) || {};
@@ -543,4 +556,5 @@ module.exports = {
   pluginAction,
   summary,
   runPrint,
+  commitMessage,
 };

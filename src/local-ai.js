@@ -1,5 +1,5 @@
 // AI chạy trên máy (Ollama, LM Studio, llama.cpp, vLLM… — API kiểu OpenAI, cấu hình như Cline):
-// chat (stream về trình duyệt qua SSE) và viết commit message từ git diff. Server làm proxy nên khoá API
+// chat (stream về trình duyệt qua SSE). Server làm proxy nên khoá API
 // không xuống trình duyệt và không vướng CORS.
 const store = require("./store");
 
@@ -145,19 +145,4 @@ function exec(cwd, command) {
   });
 }
 
-const COMMIT_PROMPT = `You write git commit messages. Reply with only the commit message, no explanations, no code fences.
-Use the Conventional Commits format: "<type>(<optional scope>): <summary>" with type one of feat, fix, docs, style, refactor, perf, test, build, ci, chore.
-Summary in imperative mood, at most 72 characters. If the change is non-trivial, add a blank line and a short bullet list of the main changes.`;
-
-async function commitMessage(diff) {
-  const ai = conf();
-  const res = await request(ai, "/chat/completions", { model: ai.model, stream: false, temperature: 0.2, messages: [{ role: "system", content: COMMIT_PROMPT }, { role: "user", content: diff }] }, AbortSignal.timeout(180000));
-  const json = await res.json();
-  let text = json.choices?.[0]?.message?.content || "";
-  // một số model in phần suy nghĩ trong <think>…</think>
-  text = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^```\w*\n?|```$/g, "").trim();
-  if (!text) throw Object.assign(new Error("The model returned an empty message"), { status: 502 });
-  return text;
-}
-
-module.exports = { models, chatStream, commitMessage, exec };
+module.exports = { models, chatStream, exec };

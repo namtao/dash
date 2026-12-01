@@ -471,7 +471,7 @@ route("POST", "/api/ai/exec", async (req) => {
 });
 route("POST", "/api/ai/commit", async (req) => {
   const { diff, staged } = await git.diffForMessage((await readBody(req)).dir);
-  return { message: await localAi.commitMessage(diff), staged };
+  return { message: await claudeManager.commitMessage(diff), staged };
 });
 
 // ---------- Format / báo lỗi ----------

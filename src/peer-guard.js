@@ -1,7 +1,7 @@
 "use strict";
 // Kết nối loopback chỉ nhận từ trình duyệt. Trên macOS, mọi thứ chạy trên máy đều tới Dash qua 127.0.0.1 giống hệt
 // trình duyệt: container (com.docker.backend khi gọi host.docker.internal), tunnel (cloudflared, ngrok…), proxy, ssh -R.
-// Trình duyệt lại gửi cookie localhost của Dash cho mọi cổng localhost (Portainer, omniroute…), nên cookie có thể lọt
+// Trình duyệt lại gửi cookie localhost của Dash cho mọi cổng localhost (Portainer, Immich…), nên cookie có thể lọt
 // vào một container rồi bị gửi ngược vào Dash. Danh sách chặn sẽ luôn thiếu, nên dùng danh sách cho phép.
 // Kiểm tiến trình ở đầu kia của kết nối bằng lsof (~30 ms, một lần mỗi kết nối TCP). Không xác định được thì chặn.
 // Thêm tiến trình khác (vd. curl để thử): DASH_LOOPBACK_ALLOW='^(curl|node)$'. Linux: không kiểm (không có lsof
