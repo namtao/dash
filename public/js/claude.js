@@ -17,22 +17,57 @@
   ];
 
   // ---------- markdown tối giản ----------
+  // đường dẫn file trong chữ Claude viết (plans/x.md, src/a.js:12, ~/x/y/) -> link mở trong Dash
+  const PATH_TAIL = String.raw`(?::\d+(?::\d+)?|#L\d+)?`;
+  const PATH_RE = new RegExp(String.raw`^(?:~\/|\.{1,2}\/|\/)?(?:[\w.@+-]+\/)*[\w.@+-]+\/?${PATH_TAIL}$`);
+  const BARE_FILE_RE = /^[\w.-]+\.(?:md|mdx|txt|json|jsonc|ya?ml|toml|ini|env|js|mjs|cjs|ts|tsx|jsx|css|scss|html|py|sh|go|rs|java|rb|php|sql|csv|lock|xml|vue|svelte)$/i;
+  // chữ thường: cần có "/" và phần mở rộng (hoặc "/" cuối là thư mục), không đứng sau chữ/":"/"/" để tránh URL
+  const TEXT_PATH_RE = new RegExp(String.raw`(?<![\w/.:@~-])((?:~\/|\.{1,2}\/|\/)?(?:[\w.@+-]+\/)+(?:[\w@+-][\w.@+-]*\.[A-Za-z]\w{0,7}${PATH_TAIL}|(?=[\s,;)]|$)))(?![\w/])`, "g");
+  const isPath = (t) => PATH_RE.test(t) && (t.includes("/") || BARE_FILE_RE.test(t.replace(/(?::\d+)+$|#L\d+$/, ""))) && !/^\.+$/.test(t);
+  const pathLink = (raw, label = raw) => `<a href="#" class="cl-path" data-open-path="${esc(raw)}" title="Open ${esc(raw)}">${label}</a>`;
+
+  // mở link đường dẫn: tương đối thì tính từ thư mục của phiên, file mở ở editor (kèm dòng), thư mục hiện ở Explorer
+  async function openPath(raw) {
+    const m = raw.match(/^(.*?)(?::(\d+)(?::(\d+))?|#L(\d+))?$/);
+    const rel = m[1];
+    const cwd = sessions.get(current)?.info.cwd || W.folder;
+    const parts = [];
+    for (const seg of (/^[~/]/.test(rel) ? rel : `${cwd}/${rel}`).split("/")) {
+      if (seg === "..") parts.length > 1 && parts.pop();
+      else if (seg !== "." && (seg || !parts.length)) parts.push(seg);
+    }
+    let st;
+    try {
+      st = await api("GET", `/api/files/stat?path=${encodeURIComponent(parts.join("/") || "/")}`);
+    } catch {
+      return toast(`Not found: ${raw}`, "error");
+    }
+    if (st.dir) return W.revealInExplorer(st.path);
+    W.openFile(st.path, { line: Number(m[2] || m[4]) || undefined, column: Number(m[3]) || undefined });
+  }
+
   function md(text) {
     const blocks = [];
+    const keep = []; // đoạn HTML đã dựng xong, không cho các bước sau đụng vào
+    const hold = (html) => `\u0001${keep.push(html) - 1}\u0001`;
     let s = String(text || "").replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       blocks.push(`<div class="md-code"><div class="md-code-head"><span>${esc(lang)}</span><button class="icon" data-copy-code title="Copy">⧉</button></div><pre><code>${esc(code.replace(/\n$/, ""))}</code></pre></div>`);
       return `\u0000${blocks.length - 1}\u0000`;
     });
+    s = s
+      .replace(/`([^`\n]+)`/g, (_, c) => hold(`<code>${isPath(c.trim()) ? pathLink(c.trim(), esc(c)) : esc(c)}</code>`))
+      .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, label, href) =>
+        /^https?:/.test(href) ? hold(`<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`) : isPath(href) ? hold(pathLink(href, esc(label))) : m
+      );
     s = esc(s)
+      .replace(TEXT_PATH_RE, (m, p) => pathLink(p, p))
       .replace(/^### (.*)$/gm, "<h4>$1</h4>")
       .replace(/^## (.*)$/gm, "<h3>$1</h3>")
       .replace(/^# (.*)$/gm, "<h3>$1</h3>")
       .replace(/^\s*[-*] (.*)$/gm, "<li>$1</li>")
       .replace(/^\s*\d+\. (.*)$/gm, "<li class='ol'>$1</li>")
-      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
       .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>")
-      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/^\|(.+)\|$/gm, (row) => `<tr>${row.slice(1, -1).split("|").map((c) => (/^\s*:?-+:?\s*$/.test(c) ? "" : `<td>${c.trim()}</td>`)).join("")}</tr>`)
       .replace(/(<tr>(?:<td>.*?<\/td>)*<\/tr>\n?)+/g, (t) => `<table class="md-table">${t.replace(/<tr><\/tr>\n?/g, "")}</table>`)
       .replace(/(<li>.*<\/li>\n?)+/g, (l) => `<ul>${l}</ul>`)
@@ -40,7 +75,7 @@
       .replace(/\n{2,}/g, "</p><p>")
       .replace(/\n/g, "<br>");
     s = `<p>${s}</p>`.replace(/<p>(<(?:h3|h4|ul|ol|table)[\s\S]*?<\/(?:h3|h4|ul|ol|table)>)<\/p>/g, "$1");
-    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
+    return s.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[Number(i)]).replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
   }
 
   // ---------- diff dòng đơn giản cho Edit ----------
@@ -636,6 +671,11 @@
       if (of) {
         e.preventDefault();
         return W.openFile(of.dataset.openFile);
+      }
+      const op = e.target.closest("[data-open-path]");
+      if (op) {
+        e.preventDefault();
+        return openPath(op.dataset.openPath);
       }
       const cc = e.target.closest("[data-copy-code]");
       if (cc) {

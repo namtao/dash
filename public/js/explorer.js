@@ -984,6 +984,18 @@
     return t;
   }
   W.openFile = openFile;
+
+  // mở Explorer, mở rộng các thư mục cha và chọn thư mục p (p phải nằm trong thư mục hiện tại)
+  W.revealInExplorer = async (p) => {
+    const base = W.folder.replace(/\/+$/, "");
+    if (p !== base && !p.startsWith(base + "/")) return toast(`${W.shortPath(p)} is outside the current folder`, "error");
+    for (let d = p; d.length > base.length; d = d.slice(0, d.lastIndexOf("/"))) open.add(d);
+    saveOpen();
+    selected = p;
+    W.showView("explorer");
+    await paint();
+    $(`.tree-row[data-path="${CSS.escape(p)}"]`, root)?.scrollIntoView({ block: "center" });
+  };
   W.registerRestorer("file", (d) => openFile(d.path, { asText: d.asText }));
 
   // ----- cây thư mục dạng chữ -----
