@@ -50,7 +50,7 @@
     const render = () => {
       const ws = W.ws();
       host.innerHTML = `<div class="settings">
-        <div class="settings-nav">${[...FIELDS.map(([s]) => s), "Claude Code updates", "Claude warmup", "Local AI", "Remote access", "Keyboard shortcuts", "Projects & server", "Export"].map((s) => `<a href="#" data-jump="${esc(s)}">${esc(s)}</a>`).join("")}</div>
+        <div class="settings-nav">${[...FIELDS.map(([s]) => s), "Claude Code updates", "Claude warmup", "Remote access", "Keyboard shortcuts", "Projects & server", "Export"].map((s) => `<a href="#" data-jump="${esc(s)}">${esc(s)}</a>`).join("")}</div>
         <div class="settings-body">
           <input class="settings-filter" type="search" placeholder="Search settings" />
           ${FIELDS.map(
@@ -74,13 +74,6 @@
             <div class="setting"><div class="setting-label"><b>Status</b><small class="cw-status" style="white-space:pre-line">Checking…</small></div>
               <div class="setting-input"><button class="btn" data-cw="run" title="Send the warmup prompt now">Warm up now</button></div></div>
           </section>
-          <section data-sec="Local AI"><h2>Local AI</h2>
-            <p class="faint">An OpenAI-compatible server on your machine, as in Cline (Ollama: <code>http://localhost:11434/v1</code>, LM Studio: <code>http://localhost:1234/v1</code>, llama.cpp, vLLM…). Used by the AI chat view and by “Write commit message” in Source Control. Dash calls it from the server, so the API key never reaches the browser.</p>
-            <div class="setting"><div class="setting-label"><b>Base URL</b><small>Ends with /v1 for most servers.</small></div><div class="setting-input"><input data-ai="baseUrl" class="mono" value="${esc(W.config().ai?.baseUrl || "")}" /></div></div>
-            <div class="setting"><div class="setting-label"><b>Model ID</b><small>Click the field to list the models the server has.</small></div><div class="setting-input"><input data-ai="model" class="mono" list="ai-models" value="${esc(W.config().ai?.model || "")}" placeholder="e.g. qwen2.5-coder:7b" /><datalist id="ai-models"></datalist></div></div>
-            <div class="setting"><div class="setting-label"><b>API key</b><small>Optional. Most local servers do not need one.</small></div><div class="setting-input"><input data-ai="apiKey" type="password" autocomplete="new-password" placeholder="${W.config().ai?.hasApiKey ? "•••••• (saved)" : "none"}" /></div></div>
-            <div class="setting"><div class="setting-label"><b>Connection</b><small class="ai-status"></small></div><div class="setting-input"><button class="btn" data-ai-test>Test / list models</button></div></div>
-          </section>
           <section data-sec="Remote access"><h2>Remote access</h2>
             <p class="faint">Open Dash from your other devices through Tailscale only: Dash also listens on this machine's Tailscale address (100.x), which only devices in your tailnet can reach. Turn it on once from this machine; it stays on after restarts. Every device, this machine included, signs in with the password below.</p>
             <div class="ra-body"><p class="faint">Loading…</p></div>
@@ -95,7 +88,7 @@
             <button class="btn" data-action="settings">Open project & server settings…</button> <button class="btn ghost" data-action="json">Edit JSON (advanced)</button>
           </section>
           <section data-sec="Export"><h2>Export</h2>
-            <p>Download every setting as one JSON file: workspace options, shortcuts, projects and their commands, SSH profiles and port forwards, database connections, saved commands and the local AI settings. Passwords and API keys are left out. The file is only downloaded to this computer; nothing is uploaded.</p>
+            <p>Download every setting as one JSON file: workspace options, shortcuts, projects and their commands, SSH profiles and port forwards, database connections. Passwords are left out. The file is only downloaded to this computer; nothing is uploaded.</p>
             <a class="btn primary" href="/api/export" download>Export configuration (JSON)</a>
             <button class="btn" data-action="import-config">Import configuration…</button>
           </section>
@@ -197,18 +190,6 @@
         .join("\n");
     }
 
-    async function testAi() {
-      const el = $(".ai-status", host);
-      el.textContent = "Connecting…";
-      try {
-        const list = await api("GET", "/api/ai/models");
-        $("#ai-models", host).innerHTML = list.map((m) => `<option value="${esc(m)}">`).join("");
-        el.textContent = `Connected · ${list.length} model(s): ${list.slice(0, 6).join(", ")}${list.length > 6 ? "…" : ""}`;
-      } catch (e) {
-        el.textContent = e.message;
-      }
-    }
-
     function paintKeys(filter = "") {
       const user = W.ws().keybindings || {};
       const f = filter.toLowerCase();
@@ -289,15 +270,6 @@
 
     let saveTimer = 0;
     host.addEventListener("change", async (e) => {
-      const ai = e.target.closest("[data-ai]");
-      if (ai) {
-        if (await guarded(() => api("PUT", "/api/ai", { [ai.dataset.ai]: ai.value.trim() }))) {
-          await W.reloadConfig();
-          if (ai.dataset.ai === "apiKey") ai.value = "";
-          toast("Local AI setting saved", "ok", 1200);
-        }
-        return;
-      }
       const el = e.target.closest("[data-key]");
       if (!el) return;
       const value = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
@@ -344,14 +316,10 @@
         $(".cw-status", host).textContent = "Sending the warmup prompt…";
         paintWarmup(true).finally(() => (cw.disabled = false));
       }
-      if (e.target.closest("[data-ai-test]")) testAi();
       const ra = e.target.closest("[data-ra-act]");
       if (ra) remoteAction(ra.dataset.raAct);
       const rv = e.target.closest("[data-ra-revoke]");
       if (rv) guarded(() => api("DELETE", `/api/auth/devices/${encodeURIComponent(rv.dataset.raRevoke)}`), "Device signed out").then(paintRemote);
-    });
-    host.addEventListener("focusin", (e) => {
-      if (e.target.dataset?.ai === "model" && !$("#ai-models", host).children.length) testAi();
     });
     render();
     return { focus: () => {}, jump: (s) => $(`[data-sec="${CSS.escape(s)}"]`, host)?.scrollIntoView() };
@@ -373,7 +341,7 @@
       const n = (k) => (Array.isArray(data[k]) ? data[k].length : 0);
       const mode = await askDialog({
         title: "Import configuration",
-        message: `${input.files[0].name}${data.exportedAt ? ` · exported ${new Date(data.exportedAt).toLocaleString("en-GB")}` : ""}\n\n${n("projects")} projects · ${n("ssh")} SSH profiles · ${n("databases")} database connections · ${n("snippets")} saved commands\n\nMerge adds only the items you do not have yet and keeps your settings. Replace overwrites everything (database passwords and the AI key you already saved are kept).`,
+        message: `${input.files[0].name}${data.exportedAt ? ` · exported ${new Date(data.exportedAt).toLocaleString("en-GB")}` : ""}\n\n${n("projects")} projects · ${n("ssh")} SSH profiles · ${n("databases")} database connections\n\nMerge adds only the items you do not have yet and keeps your settings. Replace overwrites everything (database passwords you already saved are kept).`,
         buttons: [{ id: "cancel", label: "Cancel" }, { id: "replace", label: "Replace all", cls: "danger" }, { id: "merge", label: "Merge", cls: "primary" }],
       });
       if (mode === "cancel") return;

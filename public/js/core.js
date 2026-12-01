@@ -334,9 +334,8 @@ const W = (() => {
     const top = [...W.views.values()].filter((v) => !v.bottom).sort((a, b) => a.order - b.order);
     const def = [
       { id: "terminal", title: "Terminal", icon: ICON.terminal },
-      ...top.filter((v) => !v.afterClaude),
+      ...top,
       { id: "claude", title: "Claude", icon: ICON.claude },
-      ...top.filter((v) => v.afterClaude),
     ];
     const ids = def.map((x) => x.id);
     const out = String(W.ws().navOrder || "")
@@ -1103,8 +1102,6 @@ const W = (() => {
   const ICON = {
     projects: svg('<path d="M12 2.8 21 7.4l-9 4.6-9-4.6z"/><path d="m3 12 9 4.6 9-4.6"/><path d="m3 16.6 9 4.6 9-4.6"/>'),
     files: svg('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M3 10.5h18"/>'),
-    snippets: svg('<path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-7-3.8L5 21V4.5A1.5 1.5 0 0 1 6.5 3z"/><path d="m9 8 2.2 2.2L9 12.4M13 12.4h2.5"/>'),
-    ai: svg('<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4.5V8M8.5 3.5h7M2 13v3M22 13v3"/><circle cx="9" cy="14" r="1.2"/><circle cx="15" cy="14" r="1.2"/>'),
     lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'),
     sparkle: svg('<path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>'),
     git: svg('<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/>'),

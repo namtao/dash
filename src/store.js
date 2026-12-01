@@ -59,9 +59,6 @@ const DEFAULT_WORKSPACE = {
   // Giao diện kính (liquid glass): khung trong mờ nổi trên ảnh nền / nền gradient
   glass: false,
 };
-// AI chạy local (OpenAI-compatible như Cline: Ollama, LM Studio, llama.cpp…). Khoá API chỉ nằm ở server.
-const DEFAULT_AI = { baseUrl: "http://localhost:11434/v1", model: "", apiKey: "" };
-const SNIPPET_OS = ["any", "linux", "macos", "windows"];
 // Theo dõi giá coin ở thanh trạng thái (sàn, thị trường spot / futures, danh sách mã coin)
 const CRYPTO_EXCHANGES = ["binance", "okx", "bitget"];
 const CRYPTO_MARKETS = ["spot", "futures"];
@@ -229,15 +226,6 @@ function normalizeForward(f) {
   return { local, host: String(f.host || "localhost").trim() || "localhost", remote, label: String(f.label || "").trim() };
 }
 
-function normalizeAi(raw = {}, previous = {}) {
-  const out = {};
-  for (const [k, def] of Object.entries(DEFAULT_AI)) out[k] = String(raw[k] ?? def).trim();
-  out.baseUrl = out.baseUrl.replace(/\/+$/, "") || DEFAULT_AI.baseUrl;
-  if (!/^https?:\/\//.test(out.baseUrl)) throw new Error("AI base URL must start with http:// or https://");
-  if (!raw.apiKey && raw.apiKey !== null) out.apiKey = previous.apiKey || "";
-  return out;
-}
-
 function normalizeCrypto(raw) {
   const c = raw && typeof raw === "object" ? raw : DEFAULT_CRYPTO;
   const coins = [];
@@ -253,26 +241,6 @@ function normalizeCrypto(raw) {
     refreshSec: Number.isFinite(sec) ? Math.min(3600, Math.max(5, Math.round(sec))) : DEFAULT_CRYPTO.refreshSec,
     coins,
   };
-}
-
-// Câu lệnh hay dùng (như quick commands của WezTerm)
-function normalizeSnippets(list) {
-  const ids = new Set();
-  return (Array.isArray(list) ? list : []).map((x) => {
-    const name = String(x.name || "").trim();
-    const command = String(x.command || "").replace(/\s+$/, "");
-    if (!name || !command.trim()) throw new Error("Saved command needs a name and a command");
-    const id = x.id && !ids.has(x.id) ? slugify(x.id) : uniqueId(name, ids);
-    ids.add(id);
-    return {
-      id,
-      name,
-      command,
-      group: String(x.group || "").trim(),
-      os: SNIPPET_OS.includes(x.os) ? x.os : "any",
-      description: String(x.description || "").trim(),
-    };
-  });
 }
 
 // Mật khẩu DB lưu trong file cấu hình (không commit, quyền 600). Giữ mật khẩu cũ khi form gửi trống.
@@ -311,31 +279,26 @@ function normalizeConfig(raw, previous = cache) {
     workspace: normalizeWorkspace(raw.workspace),
     ssh: normalizeSsh(raw.ssh),
     databases: normalizeDatabases(raw.databases, previous?.databases),
-    ai: normalizeAi(raw.ai, previous?.ai),
-    snippets: normalizeSnippets(raw.snippets),
     crypto: normalizeCrypto(raw.crypto),
     projects,
   };
 }
 
-// Bản gửi cho trình duyệt: không kèm mật khẩu DB và khoá API.
+// Bản gửi cho trình duyệt: không kèm mật khẩu DB.
 function publicConfig() {
   const c = load();
-  const { apiKey, ...ai } = c.ai;
-  return { ...c, ai: { ...ai, hasApiKey: Boolean(apiKey) }, databases: c.databases.map(({ password, ...d }) => ({ ...d, hasPassword: Boolean(password) })) };
+  return { ...c, databases: c.databases.map(({ password, ...d }) => ({ ...d, hasPassword: Boolean(password) })) };
 }
 
-// Xuất toàn bộ cấu hình ra JSON để sao lưu / chuyển máy: bỏ mật khẩu, khoá API.
+// Xuất toàn bộ cấu hình ra JSON để sao lưu / chuyển máy: bỏ mật khẩu.
 // Kèm thư mục home để máy nhập đổi được đường dẫn (/home/a -> /Users/a).
 function exportConfig() {
-  const { ai, databases, ...c } = publicConfig();
-  const { hasApiKey, ...aiPublic } = ai;
+  const { databases, ...c } = publicConfig();
   return {
     app: "dash",
     exportedAt: new Date().toISOString(),
     home: os.homedir(),
     ...c,
-    ai: aiPublic,
     databases: databases.map(({ hasPassword, ...d }) => d),
   };
 }
@@ -397,8 +360,8 @@ function remapHome(data, from, to) {
   };
 }
 
-// Nhập file đã xuất. "merge": giữ cấu hình hiện tại, chỉ thêm dự án / SSH / kết nối / câu lệnh chưa có (theo id).
-// "replace": thay toàn bộ. Mật khẩu DB và khoá API không có trong file xuất nên được giữ nguyên theo id.
+// Nhập file đã xuất. "merge": giữ cấu hình hiện tại, chỉ thêm dự án / SSH / kết nối chưa có (theo id).
+// "replace": thay toàn bộ. Mật khẩu DB không có trong file xuất nên được giữ nguyên theo id.
 // File từ máy khác (home khác, vd. Linux -> macOS) được đổi đường dẫn home trước khi nhập.
 function importConfig(data, mode = "merge") {
   if (!data || typeof data !== "object" || !Array.isArray(data.projects)) throw Object.assign(new Error("This is not a Dash configuration file"), { status: 400 });
@@ -406,10 +369,10 @@ function importConfig(data, mode = "merge") {
   const home = os.homedir();
   if (from && from !== home) data = remapHome(data, from, home);
   const cur = load();
-  const LISTS = ["projects", "ssh", "databases", "snippets"];
+  const LISTS = ["projects", "ssh", "databases"];
   let next;
   if (mode === "replace") {
-    next = { ...cur, ...data, ai: { ...cur.ai, ...(data.ai || {}), apiKey: cur.ai.apiKey } };
+    next = { ...cur, ...data };
   } else {
     next = { ...cur };
     for (const k of LISTS) {

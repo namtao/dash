@@ -47,7 +47,7 @@ loaded lazily with `W.loadScript()` (which also hides Monaco's AMD loader while 
   New routes go through `route()` in `server.js`.
 - HTML that comes from files (Markdown, docx, previews) is untrusted. Sanitize it with DOMPurify
   (`sanitize()` in `explorer.js`). Never insert file content with `innerHTML` unsanitized.
-- Secrets (database passwords, the local AI API key) stay on the server in `projects.json`.
+- Secrets (database passwords) stay on the server in `projects.json`.
   A new secret field must be stripped in both `store.publicConfig()` and `store.exportConfig()`, and kept on
   save when the browser sends it empty.
 

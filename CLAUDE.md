@@ -10,7 +10,7 @@ Dash is a local workspace (terminals, editor, git, Claude Code, databases, proje
   Before committing run: `git ls-files | xargs grep -nIE "<your-name>|@gmail|/home/<you>|100\.[0-9]+\."`.
 - **Never commit** `projects.json`, `.dash-state.json`, `.dash-history.jsonl`, `logs/`, `.cache/`,
   `plans/`, exported `dash-config-*.json`. They are in `.gitignore`; keep it that way.
-- **Secrets stay on the server.** DB passwords and the local-AI API key live only in `projects.json`
+- **Secrets stay on the server.** DB passwords live only in `projects.json`
   (mode 600). `store.publicConfig()` and `store.exportConfig()` strip them; any new secret field must be
   stripped in both and preserved on save when the browser sends it empty.
 - **Every state-changing request** needs the `X-Dash: 1` header (the `api()` helper adds it). New routes
@@ -42,7 +42,6 @@ Dash is a local workspace (terminals, editor, git, Claude Code, databases, proje
 - Remote project commands run through `ssh -tt` in `process-runner.js`; Env / Packages / Auto-detect are
   hidden for remote projects.
 - Port forwards (`src/ssh-forward.js`) are child `ssh -N -L` processes stopped on shutdown.
-- Local AI (`src/local-ai.js`) proxies an OpenAI-compatible server (Ollama, LM Studio…); chat streams as SSE.
 
 ## Common mistakes (seen before)
 

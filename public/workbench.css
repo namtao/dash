@@ -530,8 +530,8 @@ html.m .fm-hint { display: none; }
 .cl-err { color: var(--red-text); white-space: pre-wrap; text-align: left; font-size: 12px; margin-top: 4px; }
 /* thinking + thẻ công cụ: một dòng gọn, bấm để mở chi tiết; code luôn xuống dòng */
 .cl-thinking { margin-bottom: 6px; }
-.cl-thinking summary, .ai-think summary { cursor: pointer; color: var(--faint); font-size: 12px; list-style: none; display: flex; align-items: center; gap: 5px; }
-.cl-thinking summary::-webkit-details-marker, .ai-think summary::-webkit-details-marker { display: none; }
+.cl-thinking summary { cursor: pointer; color: var(--faint); font-size: 12px; list-style: none; display: flex; align-items: center; gap: 5px; }
+.cl-thinking summary::-webkit-details-marker { display: none; }
 .think-mark { color: #d97757; }
 .cl-think { color: var(--muted); font-size: 12px; font-style: italic; margin: 4px 0 0 5px; padding-left: 10px; border-left: 2px solid var(--line-2); white-space: pre-wrap; }
 .cl-tool { margin-bottom: 4px; font-size: 12px; border-radius: 6px; }
@@ -857,29 +857,6 @@ html.m .sheet-hint { display: none; }
 .fw-row:hover .icon { visibility: visible; }
 .fw-saved { margin-bottom: 12px; }
 .dot.err { background: var(--red); }
-
-/* ---------- câu lệnh hay dùng ---------- */
-.snip-list { flex: 1; overflow: auto; padding-bottom: 20px; }
-.snip-group { padding: 4px 0; }
-.snip-row { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 14px; cursor: pointer; }
-.snip-row:hover { background: var(--wb-hover); }
-.snip-main { flex: 1; min-width: 0; }
-.snip-name { font-weight: 500; }
-.snip-os { height: 16px; padding: 0 5px; font-size: 10px; margin-left: 6px; }
-.snip-cmd { font: 11.5px var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.snip-actions { display: none; flex: none; }
-.snip-row:hover .snip-actions { display: flex; }
-
-/* ---------- AI local ---------- */
-.ai-chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.ai-model { padding: 0 12px 6px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
-.ai-log { flex: 1; min-height: 0; }
-.ai-chat .cl-empty svg { color: var(--accent-text); }
-.ai-md { font-size: 13px; }
-.ai-think { margin-bottom: 6px; }
-.ai-think[open] .cl-think { max-height: 260px; overflow: auto; }
-.ai-turn > .cl-msg.hidden { display: none; }
-.ai-tools .cl-perm { margin-left: 13px; }
 
 /* ---------- điện thoại: thanh điều hướng + ngăn Menu (mobile.js); trên máy tính ẩn ---------- */
 :root { --mnav-h: 58px; --mnav-w: 56px; }

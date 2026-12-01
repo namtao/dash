@@ -2,14 +2,13 @@
 
 A local workspace for the projects on this machine, meant to replace a separate terminal emulator and editor for daily work. It provides:
 
-- real terminals running your own shell, with SSH profiles, port forwarding, saved commands and per-folder command history;
+- real terminals running your own shell, with SSH profiles, port forwarding and per-folder command history;
 - a file explorer and editor that also opens folders on SSH machines, with viewers for images, audio, video, PDF, CSV, Word and Markdown, and an Excel editor;
 - a **Browse Files** view to browse any folder on this machine or an SSH machine, download files or whole folders (ZIP) and upload files or folders;
 - Source Control with side-by-side git diffs and commit messages written by Claude Haiku;
 - Claude Code chat that shows your 5-hour and weekly usage limits and keeps Claude Code up to date;
 - Claude Insights: what to improve (alerts with estimated cost, a fix, and the chats to look at), cost by day, model and project, which agents do the work, and a per-chat flow; Checks: ask Claude (haiku/sonnet/opus) how to improve using only the activity since the last check, an Apply button per suggestion that drafts it into the Claude panel, and a timeline of past asks, token-improvement chats and weekly token reports (`~/.claude/reports/token-weekly/`)
   checks and a per-session flow timeline, read from the local Claude Code transcripts;
-- a chat with a local AI model (Ollama, LM Studio or any OpenAI-compatible server);
 - a database client for PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, with backup and restore;
 - the project dashboard: commands, processes, logs, Python envs and packages, for local and SSH projects.
 
@@ -111,7 +110,7 @@ Not supported yet: Dash relies on POSIX process groups, `bash` and `ssh` Control
 - On first run Dash creates an empty `projects.json` next to `server.js`. Add projects with **＋** or **Scan** in the Projects view, or set the projects folder in **Settings → Projects & server**.
 - Use another port with `PORT=9000 node server.js`.
 - To keep Dash running after you close the terminal and start it when you log in, install it as a service (next section).
-- Claude Code chat needs the `claude` CLI installed and signed in once in a terminal (`claude`). Local AI needs a running Ollama, LM Studio or other OpenAI-compatible server, set in **Settings**.
+- Claude Code chat needs the `claude` CLI installed and signed in once in a terminal (`claude`).
 - SSH profiles, remote folders and port forwards use `ssh` with `BatchMode=yes`, so set up a key or `ssh-agent` for each host (`ssh-copy-id deploy@203.0.113.10`) and check that `ssh deploy@203.0.113.10` logs in without a password.
 - Optional tools are used when found on `PATH`: `pg_dump` / `psql` and `mysqldump` / `mysql` for database backup and restore, `rg` for faster search, `ruff`, `shellcheck`, `yamllint` and `shfmt` for checks and formatting, `uv` or `conda` for Python environments, and `tailscale` for remote access.
 
@@ -119,7 +118,7 @@ Not supported yet: Dash relies on POSIX process groups, `bash` and `ssh` Control
 
 1. Install Dash on the new machine with the steps above.
 2. On the old machine open **Settings → Export** and press **Export configuration (JSON)**; on the new one press **Import configuration…** in the same section and pick that file. Local paths are moved to the new home folder, so a file from `/home/me` works under `/Users/me`.
-3. The export leaves secrets out, so enter database passwords and the local AI API key again, and set the sign-in password with `npm run set-password`.
+3. The export leaves secrets out, so enter database passwords again, and set the sign-in password with `npm run set-password`.
 4. Copy your SSH keys (or create new ones) and recreate Python environments for your projects.
 
 If both machines use the same home folder path, you can instead copy `projects.json` (it holds the database passwords, keep it private) and `.dash-history.jsonl` (command history) with `scp` while Dash is stopped on the new machine. Do not copy `.dash-auth.json` or `.dash-tls/`; set a new password and let Dash fetch a new certificate.
@@ -149,7 +148,7 @@ Install Dash as an app from the browser menu (**Install** / **Open as window**) 
 | Area | Contents |
 |------|----------|
 | Title bar | Project tabs, current folder (click to switch: project, recent folder or any path), Go to file / commands, toggles for side bar, panel and Claude, theme |
-| Activity bar (left) | Projects, Explorer, Browse Files, Search, Source Control, SSH, Saved commands, Database, Claude, Local AI, Settings. Drag icons to reorder them; the order is saved on the server and shared with the phone nav bar ("Reset activity bar order" in the command palette restores it). |
+| Activity bar (left) | Projects, Explorer, Browse Files, Search, Source Control, SSH, Database, Claude, Settings. Drag icons to reorder them; the order is saved on the server and shared with the phone nav bar ("Reset activity bar order" in the command palette restores it). |
 | Editor tabs | Overview / project details, files, diffs, SQL queries, Settings. Tabs reopen after a reload, can be reordered by dragging and closed with a middle click. Unsaved tabs show ● and ask before closing. |
 | Panel (bottom) | Terminal, Problems, History, Output (backup/restore logs). Hidden when the page opens; it appears when you open a terminal. |
 | Claude (right) | Claude Code conversations |
@@ -182,10 +181,6 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - **Open folder** shows a folder of that machine in the Explorer (`ssh://<profile>/path`). Files open, save, rename and delete over SSH, and new terminals start in that folder. Source Control runs git on that machine over SSH (pull/push use its git credentials); Claude works on local folders only.
 - **Port forwarding** runs `ssh -N -L 127.0.0.1:<local>:<host>:<remote>`. Forwards can be saved in the profile and started or stopped with one click; running forwards are listed under the profile, and they stop when Dash stops.
 - Passwords are not stored. Terminals can ask for one, but folders, remote projects and port forwards need a key or ssh-agent (they run ssh with `BatchMode=yes`).
-
-### Saved commands
-- Like WezTerm's quick commands: each command has a name, group, operating system, description and one or more lines.
-- Click a command to type it into the terminal, or ▶ to run it. **Alt+Q** opens a quick picker. Add, edit, duplicate and delete them in the Saved commands view.
 
 ### Explorer and editor
 - Folder tree with git status colors, new / rename / delete, open a terminal here, copy path.
@@ -244,12 +239,6 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - Click it to add, rename or remove coins, and to pick the exchange (Binance, OKX, Bitget), the market (USDT perpetual futures or spot) and the refresh interval (default 15 seconds). A symbol the exchange does not list shows "Not listed".
 - The server fetches the exchanges' public APIs (no API key) and caches the result, so many project tabs share one request. Saved in `projects.json` under `crypto`.
 
-### Local AI
-- Chat with a model on your machine in the Local AI view, right below Claude in the activity bar (Ctrl+Alt+I).
-- Works like the Claude panel: it stays at the newest message unless you scroll up, the model's thinking is shown while it thinks and folds away when the answer starts, and tool calls appear as one-line cards you can open.
-- **Tools** (switch under the input): the model can read files, list folders and search the open folder on its own. Writing a file, editing one and running a shell command (local folders only, 2-minute limit) always ask first: Allow, Allow all in this chat, or Deny. Models without tool support answer without tools.
-- Configure it like Cline's "OpenAI Compatible" provider in Settings → Local AI: base URL (Ollama `http://localhost:11434/v1`, LM Studio `http://localhost:1234/v1`…), model ID and an optional API key. Dash calls the server from the backend, so the key never reaches the browser.
-
 ### Database
 - Dash connects only when you open a connection in the tree, pick a database or run a query. Right-click a connection to **Disconnect**.
 - Connections to PostgreSQL, MySQL/MariaDB, SQL Server and SQLite (`node:sqlite`). The tree shows databases, schemas, tables, views and columns, with 🔑 marking primary keys.
@@ -281,9 +270,9 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - Project buttons: **Terminal** (opens a Dash terminal in the project folder), **Files** (Explorer), **Claude**, and **Folder** (system file manager).
 
 ### Settings and shortcuts
-Settings is an editor tab (Ctrl+,). It covers the shell, font, cursor, scrollback, copy/paste behavior, editor font, tab size, word wrap and auto save, the Claude default model, permission mode, effort, usage refresh and automatic updates, the local AI server, and the database row limit and backup folder. **Projects & server** (projects folder, Python for venvs, host, port) and **Edit JSON** are linked there.
+Settings is an editor tab (Ctrl+,). It covers the shell, font, cursor, scrollback, copy/paste behavior, editor font, tab size, word wrap and auto save, the Claude default model, permission mode, effort, usage refresh and automatic updates, and the database row limit and backup folder. **Projects & server** (projects folder, Python for venvs, host, port) and **Edit JSON** are linked there.
 
-**Export** downloads every setting as one JSON file (projects, commands, SSH profiles and forwards, database connections, saved commands, workspace options, shortcuts and local AI settings) with passwords and API keys left out. **Import** reads such a file and either merges it (adds only the items you do not have) or replaces everything; passwords and the API key you already saved are kept. Nothing is uploaded anywhere. When the file comes from a machine with another home folder (for example `/home/me` on Linux and `/Users/me` on macOS), local paths are moved to this machine's home folder; paths on SSH hosts stay as they are. A shell that does not exist on the new machine falls back to the default (`zsh`, then `$SHELL`, then `bash`). Database passwords, the AI key and Python environments must be set up again on the new machine.
+**Export** downloads every setting as one JSON file (projects, commands, SSH profiles and forwards, database connections, workspace options and shortcuts) with passwords and API keys left out. **Import** reads such a file and either merges it (adds only the items you do not have) or replaces everything; passwords and the API key you already saved are kept. Nothing is uploaded anywhere. When the file comes from a machine with another home folder (for example `/home/me` on Linux and `/Users/me` on macOS), local paths are moved to this machine's home folder; paths on SSH hosts stay as they are. A shell that does not exist on the new machine falls back to the default (`zsh`, then `$SHELL`, then `bash`). Database passwords, the AI key and Python environments must be set up again on the new machine.
 
 In **Keyboard shortcuts** (Ctrl+Shift+H), click a shortcut and press new keys. Several shortcuts per command are allowed, and conflicts are reported. The defaults below follow WezTerm where possible:
 
@@ -307,8 +296,7 @@ In **Keyboard shortcuts** (Ctrl+Shift+H), click a shortcut and press new keys. S
 | Save, close tab, next/prev tab | Ctrl+S, Alt+Shift+W, Ctrl+PageDown / Ctrl+PageUp |
 | Next / previous project tab, pick project | Ctrl+Shift+PageDown / Ctrl+Shift+PageUp, Ctrl+Alt+P |
 | New SQL query | Ctrl+Alt+Q |
-| Saved commands picker | Alt+Q |
-| Local AI chat / AI commit message | Ctrl+Alt+I / Ctrl+Alt+M |
+| Claude commit message | Ctrl+Alt+M |
 | Markdown / HTML preview, Problems panel, next problem | Ctrl+Shift+V, Ctrl+Shift+M, F8 |
 
 When a terminal has focus, the shell keeps Ctrl+P, Ctrl+B, Ctrl+J, Ctrl+K and Ctrl+S, so those workbench shortcuts work only outside the terminal. Browsers do not let pages use Ctrl+T, Ctrl+W, Ctrl+N or Ctrl+Tab.
@@ -329,9 +317,7 @@ You normally don't edit this file by hand, because Dash writes everything you ch
     "autoSave": true, "autoSaveDelay": 1000, "claudeAutoUpdate": true,
     "keybindings": { "terminal.new": "Alt+T" }   // only the shortcuts you changed
   },
-  "ai": { "baseUrl": "http://localhost:11434/v1", "model": "qwen2.5-coder:7b", "apiKey": "" },
   "crypto": { "exchange": "binance", "market": "futures", "refreshSec": 15, "coins": ["BTC", "ETH"] },
-  "snippets": [{ "id": "disk", "name": "Disk usage", "group": "System", "os": "linux", "description": "", "command": "df -h" }],
   "ssh": [{ "id": "web", "label": "Web server", "host": "203.0.113.10", "port": 22, "user": "deploy", "forwards": [{ "local": 15432, "host": "localhost", "remote": 5432 }] }],
   "databases": [{ "id": "local", "name": "local", "type": "postgres", "host": "localhost", "port": 5432, "user": "postgres", "password": "…", "database": "app" }],
   "projects": [
@@ -380,7 +366,6 @@ src/files.js, src/git.js  explorer and source control
 src/ssh-profiles.js       ssh command lines (terminal, exec, forward)
 src/remote.js             files on SSH machines (ssh://<profile>/path)
 src/ssh-forward.js        port forwarding processes
-src/local-ai.js           OpenAI-compatible local AI proxy (chat stream, commit messages)
 src/code-tools.js         external formatters and linters
 src/claude-update.js      `claude update` on a schedule
 src/claude.js             Claude Agent SDK sessions and usage limits

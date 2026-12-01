@@ -23,7 +23,6 @@ const db = require("./src/db");
 const dbBackup = require("./src/db/backup");
 const remote = require("./src/remote");
 const sshForward = require("./src/ssh-forward");
-const localAi = require("./src/local-ai");
 const claudeUpdate = require("./src/claude-update");
 const claudeWarmup = require("./src/claude-warmup");
 const claudeInsightsChecks = require("./src/claude-insights-checks");
@@ -449,8 +448,6 @@ route("DELETE", "/api/ssh/forwards/:fid", (req, { fid }) => {
   return { ok: true };
 });
 
-// ---------- Câu lệnh hay dùng ----------
-route("PUT", "/api/snippets", async (req) => store.updateSection("snippets", (await readBody(req)).snippets));
 // Giá coin ở thanh trạng thái; PUT đổi sàn / thị trường / danh sách coin rồi trả về giá mới
 route("GET", "/api/crypto", (req, p, url) => cryptoPrices.prices(url.searchParams.get("force") === "1"));
 route("PUT", "/api/crypto", async (req) => {
@@ -458,17 +455,7 @@ route("PUT", "/api/crypto", async (req) => {
   return cryptoPrices.prices();
 });
 
-// ---------- AI local ----------
-route("PUT", "/api/ai", async (req) => {
-  store.updateSection("ai", { ...store.load().ai, ...(await readBody(req)) });
-  return store.publicConfig().ai;
-});
-route("GET", "/api/ai/models", () => localAi.models());
-route("POST", "/api/ai/chat", async (req, p, url, res) => localAi.chatStream(await readBody(req), req, res));
-route("POST", "/api/ai/exec", async (req) => {
-  const b = await readBody(req);
-  return localAi.exec(files.abs(b.cwd), b.command);
-});
+// ---------- Viết commit message bằng Claude ----------
 route("POST", "/api/ai/commit", async (req) => {
   const { diff, staged } = await git.diffForMessage((await readBody(req)).dir);
   return { message: await claudeManager.commitMessage(diff), staged };

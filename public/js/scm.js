@@ -463,7 +463,7 @@
   W.registerView("scm", { title: "Source Control", icon: W.ICON.git, order: 3, key: "view.scm", mount, show: refresh });
   W.command("view.scm", "Show Source Control", () => W.showView("scm"), "Ctrl+Shift+G");
   W.command("git.refresh", "Git: refresh", refresh);
-  W.command("scm.aiMessage", "Git: write commit message with local AI", () => {
+  W.command("scm.aiMessage", "Git: write commit message with Claude", () => {
     W.showView("scm");
     setTimeout(aiMessage, 50);
   }, "Ctrl+Alt+M");
