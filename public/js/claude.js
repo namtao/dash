@@ -208,6 +208,14 @@
         if (m.parent_tool_use_id) return;
         const text = typeof content === "string" ? content : content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
         if (/^<(command-|local-command|system-reminder)/.test(text.trim())) return;
+        // Stop hook chặn câu trả lời và bắt viết lại: gom bản cũ + lời hook thành một dòng mờ, chỉ bản viết lại hiện rõ
+        if (/^\s*Stop hook feedback:/.test(text)) {
+          const old = [];
+          for (let el = s.el.lastElementChild; el && !el.matches(".cl-user, .cl-meta-row, .cl-tool, .cl-perm"); el = el.previousElementSibling) if (el.matches(".cl-assistant:not(.nested)")) old.unshift(el);
+          const row = add(s, `<details class="cl-meta"><summary>↻ Reply rewritten after a Stop hook</summary><div class="cl-hook-old"></div><pre>${esc(text)}</pre></details>`, "cl-meta-row");
+          $(".cl-hook-old", row).append(...old);
+          return;
+        }
         // Nội dung skill / ngữ cảnh do Claude Code tự chèn (isMeta): thu gọn thành một dòng, bấm mới mở
         const skill = text.match(/^\s*Base directory for this skill:\s*\S*\/([^/\s]+)\/?\s*$/m);
         // Bản tóm tắt sau khi compact (tự động hoặc /compact): cũng thu gọn thành một dòng

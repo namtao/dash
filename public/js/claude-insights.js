@@ -364,6 +364,36 @@
   const ckEntry = (key) => st.checks.data?.entries.find((e) => ckKey(e) === key);
   const CK_SHOW = 20;
 
+  // Tách mục "## Suggestions" / "## Đề xuất" của một lần Ask thành từng đề xuất đánh số (1. … 2. …) để có nút Apply riêng
+  function ckSuggestions(text) {
+    const lines = String(text || "").split("\n");
+    const start = lines.findIndex((l) => /^##\s+(suggestions|đề xuất)\b/i.test(l));
+    if (start < 0) return [];
+    const out = [];
+    for (const l of lines.slice(start + 1)) {
+      if (/^#{1,2}\s/.test(l)) break;
+      const m = l.match(/^(\d+)\.\s+(.*)/);
+      if (m) out.push({ n: Number(m[1]), title: m[2].replace(/\*\*/g, "").replace(/[.:]\s*$/, "").trim(), body: [l] });
+      else if (out.length) out.at(-1).body.push(l);
+    }
+    return out.map((x) => ({ ...x, body: x.body.join("\n").trim() }));
+  }
+
+  // Đưa một đề xuất vào panel Claude (chưa gửi) để user đọc lại rồi nhấn Enter; Claude sẽ sửa rule/hook/setting
+  function applySuggestion(key, n) {
+    const e = ckEntry(key);
+    const s = e && ckSuggestions(e.text).find((x) => x.n === n);
+    if (!s) return;
+    if (!W.claudeAsk) return toast("The Claude panel is not available in this window", "error");
+    const vi = (e.lang || cfg.lang) !== "en";
+    W.claudeAsk(
+      `Apply suggestion ${n} from my Claude Insights check of ${when(e.t)} (written by ${e.model || "Claude"}). Make only this change. ` +
+        `Back up each file before editing it, keep the change minimal and consistent with my existing rules, hooks and settings, and test any hook with a simulated payload. ` +
+        `If it conflicts with my current setup or no longer applies, tell me instead of editing.${vi ? " Trả lời bằng tiếng Việt." : ""}\n\n${s.body}`,
+    );
+    toast(`Suggestion ${n} is in the Claude panel. Review it, then press Enter.`);
+  }
+
   function checkRow(e) {
     const key = ckKey(e);
     const badge = `<span class="ci-ck-badge ${e.kind}">${esc(ckBadge(e))}</span>`;
@@ -372,7 +402,8 @@
     }
     const title = e.kind === "ask" ? `Activity from ${when(e.from)}` : e.title || e.id;
     const meta = e.kind === "ask" ? `<small class="faint ci-ck-meta">${esc(`${e.prompts} prompts · ${usd(e.cost)} analysed`)}</small>` : "";
-    const del = e.kind === "ask" ? `<div class="ci-ck-actions"><button class="btn sm ghost" data-ck="del" data-id="${esc(e.id)}" title="Delete this check">Delete</button></div>` : "";
+    const apply = e.kind === "ask" ? ckSuggestions(e.text).map((x) => `<button class="btn sm" data-ck="apply" data-key="${esc(key)}" data-n="${x.n}" title="${esc(`Apply: ${clip(x.title, 160)}`)}">Apply ${x.n}</button>`).join("") : "";
+    const del = e.kind === "ask" ? `<div class="ci-ck-actions">${apply}<button class="btn sm ghost" data-ck="del" data-id="${esc(e.id)}" title="Delete this check">Delete</button></div>` : "";
     return `<details class="ci-ck ${e.kind}" data-key="${esc(key)}"${st.checks.open.has(key) ? " open" : ""}><summary>${badge}<span class="ci-ck-t">${esc(clip(title, 100))}</span>${meta}<small class="faint">${esc(when(e.t))}</small></summary><div class="ci-ck-body">${del}<div class="cm-md ci-md"></div></div></details>`;
   }
 
@@ -562,6 +593,7 @@
           st.checks.all = !st.checks.all;
           paintChecks();
         } else if (ck.dataset.ck === "del") deleteCheck(ck.dataset.id);
+        else if (ck.dataset.ck === "apply") applySuggestion(ck.dataset.key, Number(ck.dataset.n));
         return;
       }
       const a = e.target.closest("[data-ci]")?.dataset.ci;

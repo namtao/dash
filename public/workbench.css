@@ -1143,6 +1143,7 @@ html[data-theme="dark"] .shadow-root-host {
 .cl-meta { font-size: 12px; color: var(--muted, inherit); }
 .cl-meta summary { cursor: pointer; }
 .cl-meta pre { max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: 11px; }
+.cl-hook-old > .cl-msg { opacity: 0.6; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 
 /* diff một cột trên điện thoại (mobile-diff.js) */
 .pdiff { overflow: auto; overscroll-behavior: contain; padding-bottom: 40px; font: 12px/1.55 var(--mono); background: var(--wb-editor); }
@@ -1419,7 +1420,7 @@ html[data-theme="dark"] .ci-host { --ci0: #338ced; --ci1: #e76624; --ci2: #00a88
 .ci-ck-badge.weekly { color: var(--violet-text); }
 .ci-ck-prompt { padding: 0 4px 6px 106px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ci-ck-body { padding: 4px 8px 12px 106px; }
-.ci-ck-actions { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.ci-ck-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-bottom: 4px; }
 .ci-ck-more { margin-top: 8px; }
 .ci-md { max-width: 900px; font-size: 12.5px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
 .ci-md h1, .ci-md h2, .ci-md h3, .ci-md h4 { margin: 14px 0 4px; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
