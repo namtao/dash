@@ -157,6 +157,7 @@
         { sep: true },
         ...(isDir ? [{ label: "Open as current folder", run: () => W.setFolder(p) }] : [{ label: "Open", run: () => openFile(p) }]),
         ...(!isDir ? [{ label: "Open as text", run: () => openFile(p, { asText: true }) }] : []),
+        ...(!W.isRemote(p) ? [{ label: navigator.platform.startsWith("Mac") ? "Reveal in Finder" : "Open Containing Folder", run: () => guarded(() => api("POST", "/api/open", { what: "reveal", path: p })) }] : []),
         { label: "Open terminal here", run: () => W.term.create({ cwd: dir }) },
         ...(isDir ? [{ label: "Find in folder…", run: () => W.searchIn?.(p) }] : []),
         { label: "Generate file tree", run: () => fileTree(isDir ? p : dir) },

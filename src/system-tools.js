@@ -138,9 +138,17 @@ function open(what, dir) {
   throw new Error("Not supported");
 }
 
+// Hiện file/thư mục trong Finder (chọn sẵn mục đó) hoặc mở thư mục chứa nó trên Linux, như "Reveal in Finder" của VS Code
+function reveal(p) {
+  if (typeof p !== "string" || !path.isAbsolute(p) || !fs.existsSync(p)) throw Object.assign(new Error("Path not found"), { status: 400 });
+  const dir = fs.statSync(p).isDirectory() ? p : path.dirname(p);
+  if (MAC) return detached("open", ["-R", p], dir);
+  return detached(OPENER, [dir], dir);
+}
+
 function openUrl(url) {
   if (!/^https?:\/\//.test(url)) throw new Error("Invalid URL");
   return detached(OPENER, [url], process.cwd());
 }
 
-module.exports = { listeningPorts, processInfo, killPid, gitInfo, open, openUrl, systemInfo };
+module.exports = { listeningPorts, processInfo, killPid, gitInfo, open, reveal, openUrl, systemInfo };

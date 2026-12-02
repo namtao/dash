@@ -282,8 +282,9 @@ route("POST", "/api/kill", async (req) => {
   return { ok: true };
 });
 route("POST", "/api/open", async (req) => {
-  const { project: id, what, url } = await readBody(req);
+  const { project: id, what, url, path: target } = await readBody(req);
   if (what === "url") await system.openUrl(url);
+  else if (what === "reveal") await system.reveal(target);
   else await system.open(what, store.getProject(id).path);
   return { ok: true };
 });
