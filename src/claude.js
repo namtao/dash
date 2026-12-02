@@ -25,7 +25,9 @@ function claudeBinary() {
 }
 
 // ---------- Hạn mức ----------
-const usageState = { data: null, fetchedAt: 0, error: "", nextAllowedAt: 0, inflight: null, live: {} };
+const usageState = { data: null, fetchedAt: 0, okAt: 0, error: "", nextAllowedAt: 0, inflight: null, live: {} };
+// Endpoint hay trả 429 kèm retry-after rất dài (~1 giờ) dù thử lại sớm hơn vẫn được: chờ tối đa 10 phút.
+const MAX_BACKOFF_SEC = 600;
 
 // Linux lưu token trong file; Claude Code trên macOS lưu trong Keychain (file chỉ có khi Keychain không dùng được).
 function readCredentials() {
@@ -65,7 +67,7 @@ async function fetchUsage() {
     signal: AbortSignal.timeout(15000),
   });
   if (res.status === 429) {
-    const wait = Number(res.headers.get("retry-after")) || 300;
+    const wait = Math.min(Number(res.headers.get("retry-after")) || 300, MAX_BACKOFF_SEC);
     usageState.nextAllowedAt = Date.now() + wait * 1000;
     throw new Error(`Usage endpoint rate-limited, retrying in ${Math.round(wait / 60) || 1} min`);
   }
@@ -77,11 +79,13 @@ async function fetchUsage() {
 async function usage(force = false) {
   const maxAge = store.load().workspace.usageRefreshSec * 1000;
   const fresh = Date.now() - usageState.fetchedAt < (force ? 15000 : maxAge);
-  if (!fresh && Date.now() >= usageState.nextAllowedAt) {
+  // Bấm làm mới tay thì bỏ qua thời gian chờ sau 429
+  if (!fresh && (force || Date.now() >= usageState.nextAllowedAt)) {
     usageState.inflight ||= fetchUsage()
       .then((d) => {
         usageState.data = d;
         usageState.error = "";
+        usageState.okAt = Date.now();
       })
       .catch((e) => {
         usageState.error = e.message;
@@ -92,7 +96,7 @@ async function usage(force = false) {
       });
     await usageState.inflight;
   }
-  return { ...(usageState.data || { limits: {} }), live: usageState.live, error: usageState.error, fetchedAt: usageState.fetchedAt };
+  return { ...(usageState.data || { limits: {} }), live: usageState.live, error: usageState.error, fetchedAt: usageState.fetchedAt, okAt: usageState.okAt };
 }
 
 // Sự kiện rate_limit_event của SDK cập nhật ngay mức dùng mà không cần gọi thêm.

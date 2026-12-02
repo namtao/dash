@@ -422,6 +422,7 @@ html.m .fm-hint { display: none; }
 .sb-meter.ok { color: var(--green-text); }
 .sb-meter.warn { color: var(--amber-text); }
 .sb-meter.bad { color: var(--red-text); font-weight: 700; }
+.sb-meter.stale, .meter.stale { opacity: 0.5; }
 .sb-coin { display: inline-flex; gap: 4px; align-items: center; padding: 0 3px; }
 .sb-coin b { font-weight: 600; color: var(--faint); }
 .sb-coin.up, .crypto-chg.up { color: var(--green-text); }

@@ -840,20 +840,23 @@
     const l = limits();
     const keys = Object.keys(l);
     const err = usage?.error;
+    // Lần đọc gần nhất lỗi: vẫn hiện số cũ nhưng làm mờ và ghi giờ đọc thành công cuối
+    const stale = err && keys.length ? " stale" : "";
+    const okAt = usage?.okAt ? new Date(usage.okAt).toLocaleTimeString("en-GB") : "-";
     W.status("claude", {
       side: "right",
       order: 5,
       cls: keys.some((k) => l[k].utilization >= 90) ? "sb-bad" : "",
       html: keys.length
-        ? keys.filter((k) => k === "five_hour" || k === "seven_day").map((k) => `<span class="sb-meter ${level(l[k].utilization)}"><b>${LIMIT_LABELS[k]}</b> ${Math.round(l[k].utilization)}%</span>`).join("")
+        ? keys.filter((k) => k === "five_hour" || k === "seven_day").map((k) => `<span class="sb-meter ${level(l[k].utilization)}${stale}"><b>${LIMIT_LABELS[k]}</b> ${Math.round(l[k].utilization)}%</span>`).join("")
         : `${W.ICON.claude}<span>${err ? "usage ?" : "…"}</span>`,
-      title: keys.length ? keys.map((k) => `${LIMIT_LABELS[k]}: ${Math.round(l[k].utilization)}% · resets in ${resetIn(l[k].resetsAt)}`).join("\n") + `\nUpdated ${usage.fetchedAt ? new Date(usage.fetchedAt).toLocaleTimeString("en-GB") : "-"} (no tokens used)${err ? `\n${err}` : ""}` : err || "Loading Claude usage",
+      title: keys.length ? keys.map((k) => `${LIMIT_LABELS[k]}: ${Math.round(l[k].utilization)}% · resets in ${resetIn(l[k].resetsAt)}`).join("\n") + `\nUpdated ${okAt} (no tokens used)${err ? `\n${err}` : ""}` : err || "Loading Claude usage",
       cmd: "claude.usage",
     });
     if (!root) return;
     $(".cl-usage", root).innerHTML = keys.length
       ? keys
-          .map((k) => `<div class="meter" title="Resets in ${resetIn(l[k].resetsAt)}${l[k].resetsAt ? ` (${new Date(l[k].resetsAt).toLocaleString("en-GB")})` : ""}"><span class="meter-label">${LIMIT_LABELS[k]}</span><span class="meter-bar"><i class="${level(l[k].utilization)}" style="width:${Math.min(100, l[k].utilization)}%"></i></span><span class="meter-val">${Math.round(l[k].utilization)}%</span><span class="meter-reset faint">↻ ${resetIn(l[k].resetsAt)}</span></div>`)
+          .map((k) => `<div class="meter${stale}" title="Resets in ${resetIn(l[k].resetsAt)}${l[k].resetsAt ? ` (${new Date(l[k].resetsAt).toLocaleString("en-GB")})` : ""}"><span class="meter-label">${LIMIT_LABELS[k]}</span><span class="meter-bar"><i class="${level(l[k].utilization)}" style="width:${Math.min(100, l[k].utilization)}%"></i></span><span class="meter-val">${Math.round(l[k].utilization)}%</span><span class="meter-reset faint">↻ ${resetIn(l[k].resetsAt)}</span></div>`)
           .join("") + `<button class="icon" data-cl="usage" title="Refresh usage (no tokens used)">↻</button>`
       : `<span class="faint">${esc(err || "Loading usage…")}</span>`;
   }
