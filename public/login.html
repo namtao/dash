@@ -8,27 +8,30 @@
     <link rel="icon" href="/icon.svg" />
     <meta name="theme-color" content="#21252b" />
     <style>
-      /* Màn khoá kiểu macOS Golden Gate: hình nền toàn màn (ảnh nền đã lưu, làm mờ; hoặc trời hoàng hôn / sương sớm trên vịnh),
+      /* Màn khoá kiểu macOS: hình nền toàn màn (ảnh nền đã lưu, làm mờ; hoặc nền lưới màu dịu),
          đồng hồ lớn phía trên, avatar + ô mật khẩu dạng viên kính ở dưới, không có thẻ.
          Trang này công khai nên chỉ dùng ảnh thu nhỏ trong trình duyệt, không tải ảnh gốc từ server. */
       :root {
         color-scheme: dark; --fg: #fff; --muted: rgba(255, 255, 255, 0.78); --accent: #4d8af0; --err: #ffb4a8;
         --shadow: 0 1px 16px rgba(0, 0, 0, 0.3);
         --pill: rgba(255, 255, 255, 0.16); --pill-edge: rgba(255, 255, 255, 0.3); --pill-hl: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-        /* hoàng hôn: trời xanh đậm, chân trời cam cầu Golden Gate, mặt vịnh tối */
-        --wall: radial-gradient(ellipse 70% 38% at 30% 66%, rgba(240, 106, 52, 0.85) 0, transparent 70%),
-          radial-gradient(ellipse 55% 30% at 78% 62%, rgba(214, 72, 64, 0.6) 0, transparent 70%),
-          radial-gradient(ellipse 80% 22% at 50% 74%, rgba(255, 190, 130, 0.45) 0, transparent 70%),
-          linear-gradient(180deg, #0a1430 0%, #1d2b5c 34%, #6a4a78 56%, #c0603e 68%, #3a3550 78%, #0f1c2e 100%);
+        /* nền lưới màu kiểu macOS: nền xanh đêm, các quầng xanh dương / tím / ngọc mờ, tối dần về đáy để chữ dễ đọc */
+        --wall: radial-gradient(ellipse 60% 55% at 18% 22%, rgba(56, 98, 255, 0.55) 0, transparent 70%),
+          radial-gradient(ellipse 55% 50% at 85% 18%, rgba(146, 72, 230, 0.5) 0, transparent 70%),
+          radial-gradient(ellipse 65% 45% at 70% 78%, rgba(20, 170, 170, 0.32) 0, transparent 70%),
+          radial-gradient(ellipse 50% 40% at 22% 88%, rgba(110, 60, 200, 0.35) 0, transparent 70%),
+          linear-gradient(180deg, #0d1330 0%, #0b1026 55%, #070a18 100%);
       }
       html.light {
         color-scheme: light; --fg: #16202e; --muted: rgba(22, 32, 46, 0.72); --err: #b3261e;
         --shadow: 0 1px 14px rgba(255, 255, 255, 0.55);
         --pill: rgba(255, 255, 255, 0.5); --pill-edge: rgba(255, 255, 255, 0.8); --pill-hl: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-        /* sáng sớm: trời xanh nhạt, sương trắng, ánh cam nhẹ ở chân trời */
-        --wall: radial-gradient(ellipse 70% 30% at 34% 64%, rgba(246, 150, 100, 0.5) 0, transparent 70%),
-          radial-gradient(ellipse 90% 30% at 50% 80%, rgba(255, 255, 255, 0.85) 0, transparent 70%),
-          linear-gradient(180deg, #8fb6e2 0%, #bcd4ee 36%, #f2d8c8 60%, #f6e6dc 70%, #dfe7ef 84%, #cfdbe6 100%);
+        /* bản sáng: nền trắng ngà, quầng xanh trời / tím nhạt / hồng đào mềm */
+        --wall: radial-gradient(ellipse 60% 55% at 18% 22%, rgba(120, 170, 255, 0.55) 0, transparent 70%),
+          radial-gradient(ellipse 55% 50% at 85% 18%, rgba(196, 160, 255, 0.5) 0, transparent 70%),
+          radial-gradient(ellipse 65% 45% at 70% 80%, rgba(255, 186, 160, 0.45) 0, transparent 70%),
+          radial-gradient(ellipse 50% 40% at 20% 86%, rgba(150, 220, 230, 0.45) 0, transparent 70%),
+          linear-gradient(180deg, #eef2fb 0%, #f4f1fa 55%, #f7f3f1 100%);
       }
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--fg); font: 14px/1.5 -apple-system, system-ui, "Segoe UI", sans-serif; text-shadow: var(--shadow); }
