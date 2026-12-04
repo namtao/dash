@@ -403,9 +403,47 @@ function blockText(b) {
   return null; // thinking, redacted…
 }
 
+// SDK chỉ trả chuỗi sau lần compact cuối; đọc file .jsonl để lấy phần trước, đi ngược qua logicalParentUuid của mốc compact.
+function beforeCompact(sessionId, cwd, firstUuid) {
+  const root = path.join(HOME(), "projects");
+  let file = cwd ? path.join(root, projectKey(local(cwd) || cwd), `${sessionId}.jsonl`) : "";
+  if (!file || !exists(file)) {
+    let dirs = [];
+    try {
+      dirs = fs.readdirSync(root);
+    } catch {}
+    file = dirs.map((d) => path.join(root, d, `${sessionId}.jsonl`)).find(exists);
+  }
+  if (!file || !firstUuid) return [];
+  const byUuid = new Map();
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    try {
+      const r = JSON.parse(line);
+      if (r.uuid) byUuid.set(r.uuid, r);
+    } catch {}
+  }
+  const out = [];
+  let r = byUuid.get(firstUuid);
+  const seen = new Set();
+  while (r && !seen.has(r.uuid)) {
+    seen.add(r.uuid);
+    if (r !== byUuid.get(firstUuid) && (r.type === "user" || r.type === "assistant") && !r.isSidechain) {
+      out.push({ type: r.type, uuid: r.uuid, message: r.message, isCompactSummary: r.isCompactSummary, is_meta: r.isMeta, timestamp: r.timestamp });
+    }
+    const up = r.parentUuid || (r.type === "system" && r.subtype === "compact_boundary" ? r.logicalParentUuid : null);
+    r = up ? byUuid.get(up) : null;
+  }
+  return out.reverse();
+}
+
 async function messages(sessionId, cwd) {
   const { getSessionMessages } = await loadSdk();
-  const msgs = await getSessionMessages(sessionId, cwd ? { dir: cwd } : {});
+  const latest = await getSessionMessages(sessionId, cwd ? { dir: cwd } : {});
+  let earlier = [];
+  try {
+    earlier = beforeCompact(sessionId, cwd, latest[0]?.uuid);
+  } catch {}
+  const msgs = [...earlier, ...latest];
   // Kết quả công cụ (message "user" không có chữ) và các bước liên tiếp của Claude gộp thành một lượt của Claude.
   const out = [];
   for (const m of msgs) {
@@ -417,7 +455,7 @@ async function messages(sessionId, cwd) {
     const first = blocks[0].kind === "text" ? blocks[0].text : "";
     const skill = first.match(/^\s*Base directory for this skill:\s*\S*\/([^/\s]+)\/?\s*$/m);
     const summary = m.isCompactSummary || /^\s*This session is being continued from a previous conversation/.test(first);
-    if (m.type === "user" && (m.isMeta || skill || summary)) {
+    if (m.type === "user" && (m.isMeta || m.is_meta || skill || summary)) {
       blocks.splice(0, blocks.length, { kind: "tool", name: skill ? "Skill loaded" : summary ? "Conversation summary (compacted)" : "Context added by Claude Code", hint: skill ? skill[1] : "", text: blocks.map((b) => b.text).join("\n") });
     }
     const role = m.type === "user" && blocks.every((b) => b.kind === "result") ? "assistant" : m.type;
@@ -544,6 +582,7 @@ module.exports = {
   inventory,
   sessions,
   messages,
+  beforeCompact,
   rename,
   remove,
   prompts,

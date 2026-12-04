@@ -714,7 +714,9 @@ const server = http.createServer(handleRequest);
 
 // ---------- WebSocket: terminal + Claude ----------
 // Trình duyệt không gửi header tuỳ ý khi mở WebSocket, nên ngoài kiểm tra Host còn đòi Origin cùng máy.
-const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
+// Nén permessage-deflate: output terminal/Claude nhẹ hơn hẳn khi đi qua Tailscale relay.
+// Tin nhỏ (gõ phím, echo) dưới threshold gửi thô để khỏi tốn CPU và độ trễ.
+const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024, perMessageDeflate: { threshold: 1024 } });
 function handleUpgrade(req, socket, head) {
   let who;
   try {

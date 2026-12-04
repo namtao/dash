@@ -181,7 +181,13 @@ async function start(opts = {}) {
 
   if (opts.resume) {
     try {
-      const past = await sdk.getSessionMessages(opts.resume, { dir: cwd });
+      const latest = await sdk.getSessionMessages(opts.resume, { dir: cwd });
+      // Nối phần chat trước các lần compact mà SDK bỏ qua
+      let earlier = [];
+      try {
+        earlier = require("./claude-manager").beforeCompact(opts.resume, cwd, latest[0]?.uuid);
+      } catch {}
+      const past = [...earlier, ...latest];
       for (const m of past) if (m.type === "user" || m.type === "assistant") s.log.push(trimMessage({ type: m.type, uuid: m.uuid, message: m.message, parent_tool_use_id: m.parent_tool_use_id, replay: true }));
     } catch {}
   }
