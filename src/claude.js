@@ -134,9 +134,15 @@ function info(s) {
   return { id: s.id, ws: s.ws, cwd: s.cwd, title: s.title, sessionId: s.sessionId, model: s.model, permissionMode: s.permissionMode, busy: s.busy, closed: s.closed, createdAt: s.createdAt, pending: [...s.permissions.values()].map((p) => p.request) };
 }
 
-function push(s, msg) {
+// Mỗi tin mang số thứ tự dashSeq: trình duyệt mất socket (điện thoại chuyển app) hỏi lại phần sau số cuối đã thấy
+function record(s, msg) {
+  msg.dashSeq = ++s.seq;
   s.log.push(msg);
   if (s.log.length > 3000) s.log.splice(0, s.log.length - 3000);
+}
+
+function push(s, msg) {
+  record(s, msg);
   emit({ id: s.id, msg });
 }
 
@@ -175,6 +181,7 @@ async function start(opts = {}) {
     queue: [],
     wake: null,
     log: [],
+    seq: 0,
     permissions: new Map(),
   };
   sessions.set(s.id, s);
@@ -188,7 +195,7 @@ async function start(opts = {}) {
         earlier = require("./claude-manager").beforeCompact(opts.resume, cwd, latest[0]?.uuid);
       } catch {}
       const past = [...earlier, ...latest];
-      for (const m of past) if (m.type === "user" || m.type === "assistant") s.log.push(trimMessage({ type: m.type, uuid: m.uuid, message: m.message, parent_tool_use_id: m.parent_tool_use_id, replay: true }));
+      for (const m of past) if (m.type === "user" || m.type === "assistant") record(s, trimMessage({ type: m.type, uuid: m.uuid, message: m.message, parent_tool_use_id: m.parent_tool_use_id, replay: true }));
     } catch {}
   }
 
@@ -274,6 +281,7 @@ function send(id, content) {
 }
 
 // decision: { behavior: "allow" | "allowAlways" | "deny", message, answers }
+// answers: object { câu hỏi: trả lời } hoặc mảng trả lời theo thứ tự câu hỏi (server tự lấy đúng chữ câu hỏi làm khoá)
 function answer(id, requestId, decision) {
   const s = get(id);
   const p = s.permissions.get(requestId);
@@ -282,7 +290,9 @@ function answer(id, requestId, decision) {
   let result;
   if (decision.behavior === "deny") result = { behavior: "deny", message: decision.message || "The user denied this action" };
   else {
-    result = { behavior: "allow", updatedInput: decision.answers ? { ...p.input, answers: decision.answers } : p.input };
+    let answers = decision.answers;
+    if (Array.isArray(answers)) answers = Object.fromEntries((p.input?.questions || []).map((q, i) => [q.question, String(answers[i] ?? "")]).filter(([, a]) => a));
+    result = { behavior: "allow", updatedInput: answers ? { ...p.input, answers } : p.input };
     if (decision.behavior === "allowAlways" && p.request.suggestions?.length) result.updatedPermissions = p.request.suggestions;
   }
   p.resolve(result);
@@ -326,9 +336,11 @@ function close(id) {
 }
 
 const list = (ws) => [...sessions.values()].filter((s) => !ws || s.ws === ws).map(info);
-const transcript = (id) => {
+// after: chỉ trả các tin có dashSeq lớn hơn (nối lại sau khi mất kết nối)
+const transcript = (id, after = 0) => {
   const s = get(id);
-  return s.commands ? [{ type: "dash_commands", commands: s.commands }, ...s.log] : s.log;
+  const log = after > 0 ? s.log.filter((m) => m.dashSeq > after) : s.log;
+  return s.commands ? [{ type: "dash_commands", commands: s.commands }, ...log] : log;
 };
 
 async function history(cwd) {

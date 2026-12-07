@@ -482,7 +482,7 @@ route("POST", "/api/claude/update", () => claudeUpdate.update());
 route("GET", "/api/claude/warmup", () => claudeWarmup.status());
 route("POST", "/api/claude/warmup", async () => ({ run: await claudeWarmup.warmup("manual"), ...claudeWarmup.status() }));
 route("POST", "/api/claude/sessions", async (req) => claude.start(await readBody(req)));
-route("GET", "/api/claude/sessions/:id", (req, { id }) => claude.transcript(id));
+route("GET", "/api/claude/sessions/:id", (req, { id }, url) => claude.transcript(id, Number(url.searchParams.get("after")) || 0));
 route("POST", "/api/claude/sessions/:id/send", async (req, { id }) => {
   claude.send(id, (await readBody(req)).content);
   return { ok: true };

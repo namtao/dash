@@ -152,7 +152,7 @@
   function sess(id) {
     let s = sessions.get(id);
     if (!s) {
-      s = { id, info: { id }, el: document.createElement("div"), tools: new Map(), live: null, seen: new Set(), commands: [] };
+      s = { id, info: { id }, el: document.createElement("div"), tools: new Map(), live: null, seen: new Set(), commands: [], seq: 0, seqs: new Set(), buffer: null };
       s.el.className = "cl-log";
       sessions.set(id, s);
     }
@@ -187,7 +187,13 @@
     stickToBottom();
   }
 
+  // Tin từ server có dashSeq: bỏ tin đã vẽ, nhớ số lớn nhất để hỏi lại phần lỡ khi nối lại
   function renderMsg(s, m) {
+    if (m.dashSeq) {
+      if (s.seqs.has(m.dashSeq)) return;
+      s.seqs.add(m.dashSeq);
+      s.seq = Math.max(s.seq, m.dashSeq);
+    }
     if (m.uuid) {
       if (s.seen.has(m.uuid)) return;
       s.seen.add(m.uuid);
@@ -343,14 +349,12 @@
     const body = { requestId: box.dataset.perm, behavior: btn.dataset.answer };
     if (box.dataset.ask) {
       if (btn.dataset.answer === "submit") {
-        const answers = {};
-        const qs = s.lastAsk || [];
-        $$(".ask-q", box).forEach((qEl, i) => {
+        // Gửi theo thứ tự câu hỏi; server lấy đúng chữ câu hỏi làm khoá
+        const answers = $$(".ask-q", box).map((qEl) => {
           const picked = $$("input:checked", qEl).map((x) => x.value);
           const other = $(".ask-other", qEl).value.trim();
           if (other) picked.push(other);
-          const q = $(".ask-title", qEl).textContent.replace(/^\s*\S+\s/, "").trim();
-          answers[qs[i]?.question || q] = picked.join(", ");
+          return picked.join(", ");
         });
         body.behavior = "allow";
         body.answers = answers;
@@ -403,8 +407,7 @@
       const s = sess(info.id);
       s.info = info;
       if (opts.resume) {
-        const log = await api("GET", `/api/claude/sessions/${info.id}`).catch(() => []);
-        log.forEach((m) => renderMsg(s, m));
+        await sync(s);
         add(s, `<span class="faint">— resumed —</span>`, "cl-sys");
       }
       showSession(info.id);
@@ -895,31 +898,47 @@
       return paintHeader();
     }
     if (m.msg) {
-      if (m.msg.type === "dash_permission" && m.msg.toolName === "AskUserQuestion") s.lastAsk = m.msg.input?.questions;
-      renderMsg(s, m.msg);
-      if (m.msg.type === "dash_permission" && !W.layout.showAux) {
-        toast(`Claude asks to use ${m.msg.toolName}`, "info", 6000);
-        W.setBadge?.("claude", "!");
-      }
-      // Claude xong một lượt (có thể đã sửa file): làm mới Source Control và Explorer
-      if (m.msg.type === "result") {
-        W.scmRefresh?.();
-        W.emit("git:changed");
-      }
+      if (s.buffer) s.buffer.push(m.msg); // đang lấy lại phần lỡ: giữ để vẽ sau, đúng thứ tự
+      else liveMsg(s, m.msg);
     }
   });
-  W.on("ws:open", async () => {
-    // Nạp lại các phiên đang chạy trên server (sau khi tải lại trang)
-    const list = await api("GET", `/api/claude/sessions?ws=${encodeURIComponent(W.wsId)}`).catch(() => []);
-    for (const info of list) {
-      const s = sess(info.id);
-      s.info = info;
-      if (!s.loaded) {
-        s.loaded = true;
-        const log = await api("GET", `/api/claude/sessions/${info.id}`).catch(() => []);
-        log.forEach((m) => renderMsg(s, m));
-      }
+  function liveMsg(s, msg) {
+    renderMsg(s, msg);
+    if (msg.type === "dash_permission" && !W.layout.showAux) {
+      toast(`Claude asks to use ${msg.toolName}`, "info", 6000);
+      W.setBadge?.("claude", "!");
     }
+    // Claude xong một lượt (có thể đã sửa file): làm mới Source Control và Explorer
+    if (msg.type === "result") {
+      W.scmRefresh?.();
+      W.emit("git:changed");
+    }
+  }
+  // Lấy các tin sau số cuối đã thấy (lần đầu: cả log). Tin tới qua socket trong lúc chờ được giữ lại rồi vẽ sau.
+  async function sync(s) {
+    if (s.buffer) return;
+    s.buffer = [];
+    const log = await api("GET", `/api/claude/sessions/${s.id}?after=${s.seq}`).catch(() => []);
+    log.forEach((m) => renderMsg(s, m));
+    const held = s.buffer;
+    s.buffer = null;
+    held.forEach((m) => liveMsg(s, m));
+    scrollDown(s);
+  }
+  W.on("ws:open", async () => {
+    // Nạp lại các phiên đang chạy trên server và lấy phần tin bị lỡ khi socket chết
+    // (tải lại trang, điện thoại chuyển sang app khác rồi quay lại)
+    const list = await api("GET", `/api/claude/sessions?ws=${encodeURIComponent(W.wsId)}`).catch(() => null);
+    if (!list) return;
+    const alive = new Set(list.map((x) => x.id));
+    for (const id of [...sessions.keys()]) if (!alive.has(id)) sessions.delete(id);
+    await Promise.all(
+      list.map((info) => {
+        const s = sess(info.id);
+        s.info = info;
+        return sync(s);
+      })
+    );
     if (root) showSession(sessions.has(current) ? current : [...sessions.keys()][0] || null);
   });
   W.on("folder", () => root && !sessions.get(current) && showSession(null));
