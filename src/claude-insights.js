@@ -110,7 +110,7 @@ async function parseFile(file, kind) {
       if (!text || /^<(local-command|command-message|bash-|task-notification)/.test(text)) continue;
       if (turn) s.turns.push(closeTurn(turn));
       const slash = /^<command-name>/.test(text);
-      turn = { t, text: slash ? (text.match(/<command-name>([^<]*)/)?.[1] || "/command") : text.slice(0, 160), slash, lang: slash ? 0 : nonAscii(text.slice(0, 2000)), reply: "" };
+      turn = { t, text: slash ? (text.match(/<command-name>([^<]*)/)?.[1] || "/command") : ownWords(text).slice(0, 160), slash, lang: slash ? 0 : nonAscii(text.slice(0, 2000)), reply: "" };
     }
   }
   if (turn) s.turns.push(closeTurn(turn));
@@ -118,6 +118,8 @@ async function parseFile(file, kind) {
   delete s.summaries;
   return s;
 }
+// Lời của user: thay khối dán (<pasted_content>) bằng [paste] để câu user gõ sau khối dán dài không bị cắt mất
+const ownWords = (text) => text.replace(/<pasted_content\b[^>]*>[\s\S]*?<\/pasted_content\b[^>]*>/g, "[paste]").trim();
 const closeTurn = (x) => ({ t: x.t, text: x.text, slash: x.slash, lang: x.lang, words: x.reply ? words(x.reply) : -1, replyLang: x.reply ? nonAscii(x.reply.slice(0, 2000)) : 0 });
 
 // ---------- quét và cache ----------

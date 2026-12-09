@@ -7,7 +7,7 @@ A local workspace for the projects on this machine, meant to replace a separate 
 - a **Browse Files** view to browse any folder on this machine or an SSH machine, download files or whole folders (ZIP) and upload files or folders;
 - Source Control with side-by-side git diffs and commit messages written by Claude Haiku;
 - Claude Code chat that shows your 5-hour and weekly usage limits and keeps Claude Code up to date;
-- Claude Insights: what to improve (alerts with estimated cost, a fix, and the chats to look at), cost by day, model and project, which agents do the work, and a per-chat flow; Checks: ask Claude (haiku/sonnet/opus) how to improve using only the activity since the last check, an Apply button per suggestion that drafts it into the Claude panel, and a timeline of past asks, token-improvement chats and weekly token reports (`~/.claude/reports/token-weekly/`)
+- Claude Insights: what to improve (alerts with estimated cost, a fix, and the chats to look at), cost by day, model and project, which agents do the work, and a per-chat flow; Checks: ask Claude (haiku/sonnet/opus) how to improve using only the activity since the last check, an Apply button per suggestion that drafts it into the Claude panel, and a timeline of past asks, token-improvement chats and weekly token reports (`~/.claude/reports/token-weekly/`), plus change notes (`~/.claude/reports/token-changes/YYYY-MM-DD-*.md`) that each later ask reviews for 30 days
   checks and a per-session flow timeline, read from the local Claude Code transcripts;
 - a database client for PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, with backup and restore;
 - the project dashboard: commands, processes, logs, Python envs and packages, for local and SSH projects.

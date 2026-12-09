@@ -358,9 +358,9 @@
     if (rebuilt) paintChecks();
   }
 
-  // ---------- Checks: các lần rà soát (Ask Claude, chat cải thiện token, báo cáo tuần) ----------
+  // ---------- Checks: các lần rà soát (Ask Claude, chat cải thiện token, báo cáo tuần, thay đổi đã áp) ----------
   const ckKey = (e) => `${e.kind}:${e.id}`;
-  const ckBadge = (e) => (e.kind === "ask" ? `Ask · ${e.model || "?"}` : e.kind === "chat" ? "Chat" : "Weekly report");
+  const ckBadge = (e) => (e.kind === "ask" ? `Ask · ${e.model || "?"}` : e.kind === "chat" ? "Chat" : e.kind === "change" ? "Change" : "Weekly report");
   const ckEntry = (key) => st.checks.data?.entries.find((e) => ckKey(e) === key);
   const CK_SHOW = 20;
 
@@ -434,7 +434,9 @@
         ? "no check yet · last 7 days"
         : last.kind === "chat"
           ? `last check: <a href="#" data-flow="${esc(last.id)}" title="See where the tokens went in this chat">${esc(clip(last.title || last.id, 60))}</a>`
-          : `last check: Ask${lastAsk?.model ? ` · ${esc(lastAsk.model)}` : ""}`;
+          : last.kind === "change"
+            ? `last change: ${esc(clip(last.title || last.id, 60))}`
+            : `last check: Ask${lastAsk?.model ? ` · ${esc(lastAsk.model)}` : ""}`;
       top = `<span class="ci-ck-since">Since <b>${esc(when(d.since))}</b> · ${lastTxt}</span>`;
     }
     const note = busy ? `<div class="ci-ck-note faint"><span class="spinner xs"></span>Takes up to 2 minutes</div>` : "";

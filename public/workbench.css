@@ -1396,6 +1396,7 @@ html[data-theme="dark"] .ci-host { --ci0: #338ced; --ci1: #e76624; --ci2: #00a88
 .ci-ck-badge { flex: none; display: inline-block; min-width: 92px; text-align: center; font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; border: 1px solid currentColor; color: var(--muted); }
 .ci-ck-badge.ask { color: var(--accent); }
 .ci-ck-badge.weekly { color: var(--violet-text); }
+.ci-ck-badge.change { color: var(--green-text); }
 .ci-ck-prompt { padding: 0 4px 6px 106px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ci-ck-body { padding: 4px 8px 12px 106px; }
 .ci-ck-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-bottom: 4px; }
