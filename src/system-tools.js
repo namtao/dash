@@ -125,6 +125,12 @@ function detached(file, args, cwd) {
   });
 }
 
+// Thông báo trên desktop (macOS: osascript, Linux: notify-send); chữ đi qua argv nên không chèn được script
+function notify(title, body) {
+  if (MAC) return detached("osascript", ["-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, body]);
+  return detached("notify-send", [title, body]);
+}
+
 const TOOLS = ["python3", "conda", "uv", "node", "npm", "yarn", "pnpm", "bun", "docker", "git", "psql", "pg_dump", "mysqldump", "claude"];
 
 function systemInfo() {
@@ -151,4 +157,4 @@ function openUrl(url) {
   return detached(OPENER, [url], process.cwd());
 }
 
-module.exports = { listeningPorts, processInfo, killPid, gitInfo, open, reveal, openUrl, systemInfo };
+module.exports = { listeningPorts, processInfo, killPid, gitInfo, open, reveal, openUrl, systemInfo, notify };
