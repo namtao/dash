@@ -112,9 +112,7 @@
     const views = W.navItems().filter((x) => W.views.has(x.id));
     const bottom = [...W.views.values()].filter((v) => v.bottom).sort((a, b) => a.order - b.order);
     const panels = [...W.panels.values()].filter((p) => p.id !== "terminal").sort((a, b) => a.order - b.order);
-    // giá coin không hiện trên điện thoại
     const status = $$("#sb-left .sb-item, #sb-right .sb-item")
-      .filter((x) => x.dataset.sb !== "crypto")
       .map((x) => x.outerHTML)
       .join("");
     return `<div class="md-head">

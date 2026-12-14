@@ -29,7 +29,7 @@ const claudeInsightsChecks = require("./src/claude-insights-checks");
 const claudeManager = require("./src/claude-manager");
 const claudeInsights = require("./src/claude-insights");
 const codeTools = require("./src/code-tools");
-const cryptoPrices = require("./src/crypto-prices");
+const menubar = require("./src/menubar");
 const auth = require("./src/auth");
 const peerGuard = require("./src/peer-guard");
 const tailscale = require("./src/tailscale");
@@ -143,7 +143,12 @@ route("PUT", "/api/config", async (req) => {
   store.replaceAll(await readBody(req));
   return store.publicConfig();
 });
-route("PUT", "/api/workspace", async (req) => store.updateSection("workspace", { ...store.load().workspace, ...(await readBody(req)) }));
+route("PUT", "/api/workspace", async (req) => {
+  const patch = await readBody(req);
+  const out = store.updateSection("workspace", { ...store.load().workspace, ...patch });
+  if ("coinMenuBar" in patch) menubar.sync();
+  return out;
+});
 // Ảnh nền tải lên từ trình duyệt: lưu trong .cache/backgrounds (đã gitignore), chỉ giữ ảnh mới nhất, rồi trỏ workspace.background tới đó
 const BG_DIR = path.join(store.ROOT, ".cache", "backgrounds");
 const BG_EXT = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp"];
@@ -447,13 +452,6 @@ route("POST", "/api/ssh/:id/forwards", async (req, { id }) => sshForward.start(i
 route("DELETE", "/api/ssh/forwards/:fid", (req, { fid }) => {
   sshForward.stop(fid);
   return { ok: true };
-});
-
-// Giá coin ở thanh trạng thái; PUT đổi sàn / thị trường / danh sách coin rồi trả về giá mới
-route("GET", "/api/crypto", (req, p, url) => cryptoPrices.prices(url.searchParams.get("force") === "1"));
-route("PUT", "/api/crypto", async (req) => {
-  store.updateSection("crypto", { ...store.load().crypto, ...(await readBody(req)) });
-  return cryptoPrices.prices();
 });
 
 // ---------- Viết commit message bằng Claude ----------
@@ -918,6 +916,7 @@ front.listen(listenPort, listenHost, () => {
   if (!process.env.DASH_NO_AUTOSTART) runner.autostart();
   claudeUpdate.schedule(claude.claudeBinary);
   claudeWarmup.schedule({ findBinary: claude.claudeBinary, readUsage: claude.usage });
+  menubar.start(); // giá coin trên menu bar macOS
   claudeManager.setBinary(() => claude.claudeBinary() || "claude");
   syncTailscale().catch(() => {});
 });
@@ -932,6 +931,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
     server.closeAllConnections();
     terminals.killAll();
     sshForward.stopAll();
+    menubar.stop();
     await runner.shutdown();
     process.exit(0);
   });

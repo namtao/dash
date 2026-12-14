@@ -152,7 +152,7 @@ Install Dash as an app from the browser menu (**Install** / **Open as window**) 
 | Editor tabs | Overview / project details, files, diffs, SQL queries, Settings. Tabs reopen after a reload, can be reordered by dragging and closed with a middle click. Unsaved tabs show ● and ask before closing. |
 | Panel (bottom) | Terminal, Problems, History, Output (backup/restore logs). Hidden when the page opens; it appears when you open a terminal. |
 | Claude (right) | Claude Code conversations |
-| Status bar | Git branch; problems in the open file; coin prices; Claude 5h / week usage; read-only flag and size of the open file; number of terminals |
+| Status bar | Git branch; problems in the open file; Claude 5h / week usage; read-only flag and size of the open file; number of terminals |
 
 The **current folder** is shared within a window: Explorer, Source Control, History, new terminals and new Claude conversations all use it.
 
@@ -234,10 +234,11 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
   - **MCP servers** (user, local, project `.mcp.json`) and **plugins / marketplaces** go through `claude mcp` and `claude plugin`. MCP `env` and `headers` values are masked in the browser and kept when you save without changing them.
 - **Usage limits**: the status bar and the top of the Claude panel show 5-hour and weekly utilization with their reset times. Dash reads them from the same endpoint as Claude Code's `/usage` command, using the OAuth token in `~/.claude/.credentials.json`. Reading them sends no prompt and uses no tokens. The server caches the result for `usageRefreshSec` seconds (default 60), and live values from running conversations update it in between. The token never reaches the browser.
 
-### Coin prices
-- The status bar shows the price in USDT and the change since 00:00 UTC for the coins you track, next to the Claude usage limits (green when up, red when down; hover for the list and the update time).
-- Click it to add, rename or remove coins, and to pick the exchange (Binance, OKX, Bitget), the market (USDT perpetual futures or spot) and the refresh interval (default 15 seconds). A symbol the exchange does not list shows "Not listed".
-- The server fetches the exchanges' public APIs (no API key) and caches the result, so many project tabs share one request. Saved in `projects.json` under `crypto`.
+### Coin prices (macOS menu bar)
+- On macOS each tracked coin shows in the menu bar as its logo, the price in USDT and the change since 00:00 UTC (green when up, red when down). Logos, names and market caps come from CoinGecko; logos are cached in `.cache/coin-logos`.
+- Click a coin for a details panel: price, 24-hour chart (1-hour candles), 24h change / high / low / volume and market cap; on futures also mark and index price, funding rate with a countdown to the next funding, open interest (coins and USD) and the long/short account ratio.
+- The panel lists every coin: click one to see its details, use the eye to show or hide it in the menu bar, ✕ to remove it, or add a symbol. Pick the exchange (Binance, OKX, Bitget), the market (USDT perpetual futures or spot) and the refresh interval (default 15 seconds) at the bottom. A symbol the exchange does not list shows "Not listed".
+- Dash builds the small menu bar app from `src/menubar/CoinBar.swift` with `swiftc` (Xcode Command Line Tools) into `.cache/menubar` and runs it while the server runs; the server fetches the exchanges' public APIs (no API key) and feeds it. Turn it off in **Settings → Menu bar** (takes effect at once), or with `DASH_NO_MENUBAR=1` for the whole server. Saved in `projects.json` under `crypto`.
 
 ### Database
 - Dash connects only when you open a connection in the tree, pick a database or run a query. Right-click a connection to **Disconnect**.
@@ -317,7 +318,7 @@ You normally don't edit this file by hand, because Dash writes everything you ch
     "autoSave": true, "autoSaveDelay": 1000, "claudeAutoUpdate": true,
     "keybindings": { "terminal.new": "Alt+T" }   // only the shortcuts you changed
   },
-  "crypto": { "exchange": "binance", "market": "futures", "refreshSec": 15, "coins": ["BTC", "ETH"] },
+  "crypto": { "exchange": "binance", "market": "futures", "refreshSec": 15, "coins": ["BTC", "ETH"], "hidden": [] },
   "ssh": [{ "id": "web", "label": "Web server", "host": "203.0.113.10", "port": 22, "user": "deploy", "forwards": [{ "local": 15432, "host": "localhost", "remote": 5432 }] }],
   "databases": [{ "id": "local", "name": "local", "type": "postgres", "host": "localhost", "port": 5432, "user": "postgres", "password": "…", "database": "app" }],
   "projects": [
@@ -369,7 +370,8 @@ src/ssh-forward.js        port forwarding processes
 src/code-tools.js         external formatters and linters
 src/claude-update.js      `claude update` on a schedule
 src/claude.js             Claude Agent SDK sessions and usage limits
-src/crypto-prices.js      coin prices for the status bar (Binance, OKX, Bitget public APIs)
+src/crypto-prices.js      coin prices and details (Binance, OKX, Bitget, CoinGecko public APIs)
+src/menubar.js            builds and runs the macOS menu bar app (src/menubar/CoinBar.swift)
 src/db/                   drivers (postgres, mysql, mssql, sqlite), query/save, backup/restore
 src/python-env.js, src/package-manager.js, src/project-detect.js, src/system-tools.js
 shell-integration/        zsh/bash hooks loaded into Dash terminals

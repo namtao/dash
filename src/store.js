@@ -58,11 +58,13 @@ const DEFAULT_WORKSPACE = {
   themeAuto: false,
   // Giao diện kính (liquid glass): khung trong mờ nổi trên ảnh nền / nền gradient
   glass: false,
+  // Giá coin trên menu bar macOS (menubar.js); tắt thì app menu bar thoát ngay
+  coinMenuBar: true,
 };
-// Theo dõi giá coin ở thanh trạng thái (sàn, thị trường spot / futures, danh sách mã coin)
+// Giá coin trên menu bar macOS (sàn, thị trường spot / futures, danh sách mã coin, coin ẩn)
 const CRYPTO_EXCHANGES = ["binance", "okx", "bitget"];
 const CRYPTO_MARKETS = ["spot", "futures"];
-const DEFAULT_CRYPTO = { exchange: "binance", market: "futures", refreshSec: 15, coins: ["BTC", "ETH"] };
+const DEFAULT_CRYPTO = { exchange: "binance", market: "futures", refreshSec: 15, coins: ["BTC", "ETH"], hidden: [] };
 // Thư mục / dự án trên máy SSH: ssh://<id hồ sơ>/đường/dẫn/tuyệt/đối
 const REMOTE_RE = /^ssh:\/\/([^/]+)(\/.*)$/;
 const CURSOR_STYLES = ["bar", "block", "underline"];
@@ -240,6 +242,8 @@ function normalizeCrypto(raw) {
     market: CRYPTO_MARKETS.includes(c.market) ? c.market : DEFAULT_CRYPTO.market,
     refreshSec: Number.isFinite(sec) ? Math.min(3600, Math.max(5, Math.round(sec))) : DEFAULT_CRYPTO.refreshSec,
     coins,
+    // coin ẩn khỏi menu bar (vẫn có trong bảng chi tiết)
+    hidden: coins.filter((s) => Array.isArray(c.hidden) && c.hidden.includes(s)),
   };
 }
 

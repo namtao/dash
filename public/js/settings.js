@@ -39,6 +39,9 @@
       ["claudeWarmupResets", "Reset times", "text", "HH:MM, comma-separated. 10:00, 15:00 → warmup at 05:00 and 10:00."],
       ["claudeWarmupTz", "Time zone for reset times", "text", "IANA name such as Asia/Ho_Chi_Minh. Empty = this machine's time zone."],
     ]],
+    ["Menu bar", [
+      ["coinMenuBar", "Coin prices in the menu bar", "bool", "macOS only. Shows coin prices in the top menu bar while Dash runs; click a coin for funding, open interest and more, and to add, hide or remove coins. Needs Xcode Command Line Tools."],
+    ]],
     ["Database", [
       ["sqlRowLimit", "Max rows per query", "number", "SELECT results are cut at this many rows."],
       ["backupDir", "Backup folder", "text", "Default folder for backups."],

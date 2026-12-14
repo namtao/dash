@@ -52,7 +52,7 @@ async function api(method, url, body) {
 }
 
 // Báo server là người dùng đang thao tác (gõ phím, bấm, cuộn, di chuột), tối đa mỗi phút. Vào qua Tailscale mà 30 phút
-// không thao tác thì server tự đăng xuất; request tự động (giá coin, usage…) không tính.
+// không thao tác thì server tự đăng xuất; request tự động (usage…) không tính.
 (() => {
   let last = 0;
   const ping = () => {
