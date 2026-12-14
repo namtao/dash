@@ -58,13 +58,18 @@ const DEFAULT_WORKSPACE = {
   themeAuto: false,
   // Giao diện kính (liquid glass): khung trong mờ nổi trên ảnh nền / nền gradient
   glass: false,
-  // Giá coin trên menu bar macOS (menubar.js); tắt thì app menu bar thoát ngay
+  // Menu bar macOS (menubar.js): giá coin, thời tiết, âm lịch; tắt hết thì app menu bar thoát ngay
   coinMenuBar: true,
+  weatherMenuBar: false,
+  lunarMenuBar: false,
+  menuBarOrder: "coin,weather,lunar", // thứ tự các phần trên menu bar, trái sang phải
 };
 // Giá coin trên menu bar macOS (sàn, thị trường spot / futures, danh sách mã coin, coin ẩn)
 const CRYPTO_EXCHANGES = ["binance", "okx", "bitget"];
 const CRYPTO_MARKETS = ["spot", "futures"];
 const DEFAULT_CRYPTO = { exchange: "binance", market: "futures", refreshSec: 15, coins: ["BTC", "ETH"], hidden: [] };
+// Thời tiết trên menu bar macOS (weather.js): thành phố đầu danh sách hiện trên menu bar
+const DEFAULT_WEATHER = { refreshMin: 15, cities: [{ name: "Hanoi", country: "Vietnam", lat: 21.0245, lon: 105.84117 }] };
 // Thư mục / dự án trên máy SSH: ssh://<id hồ sơ>/đường/dẫn/tuyệt/đối
 const REMOTE_RE = /^ssh:\/\/([^/]+)(\/.*)$/;
 const CURSOR_STYLES = ["bar", "block", "underline"];
@@ -179,6 +184,7 @@ function normalizeWorkspace(raw = {}) {
     else out[key] = String(v ?? def).trim();
   }
   if (!CURSOR_STYLES.includes(out.cursorStyle)) out.cursorStyle = DEFAULT_WORKSPACE.cursorStyle;
+  if (out.menuBarOrder.split(",").sort().join() !== "coin,lunar,weather") out.menuBarOrder = DEFAULT_WORKSPACE.menuBarOrder;
   if (!PERMISSION_MODES.includes(out.claudePermissionMode)) out.claudePermissionMode = "default";
   out.fontSize = Math.min(32, Math.max(8, out.fontSize));
   out.usageRefreshSec = Math.max(30, out.usageRefreshSec);
@@ -247,6 +253,23 @@ function normalizeCrypto(raw) {
   };
 }
 
+function normalizeWeather(raw) {
+  const w = raw && typeof raw === "object" ? raw : DEFAULT_WEATHER;
+  const cities = [];
+  for (const c of Array.isArray(w.cities) ? w.cities : []) {
+    const name = String(c?.name || "").trim().slice(0, 80);
+    const lat = Number(c?.lat);
+    const lon = Number(c?.lon);
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error(`Invalid city "${name}"`);
+    if (!cities.some((x) => x.lat === lat && x.lon === lon)) cities.push({ name, country: String(c.country || "").trim().slice(0, 80), lat, lon });
+  }
+  const min = Number(w.refreshMin);
+  return {
+    refreshMin: Number.isFinite(min) ? Math.min(180, Math.max(5, Math.round(min))) : DEFAULT_WEATHER.refreshMin,
+    cities: cities.slice(0, 12),
+  };
+}
+
 // Mật khẩu DB lưu trong file cấu hình (không commit, quyền 600). Giữ mật khẩu cũ khi form gửi trống.
 function normalizeDatabases(list, previous = []) {
   const ids = new Set();
@@ -284,6 +307,7 @@ function normalizeConfig(raw, previous = cache) {
     ssh: normalizeSsh(raw.ssh),
     databases: normalizeDatabases(raw.databases, previous?.databases),
     crypto: normalizeCrypto(raw.crypto),
+    weather: normalizeWeather(raw.weather),
     projects,
   };
 }

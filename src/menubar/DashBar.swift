@@ -1,8 +1,9 @@
-// Giá coin trên menu bar macOS, chạy như process con của Dash (src/menubar.js).
-// stdin: mỗi dòng một JSON từ server ({t: "state" | "detail" | "error"}); stdout: lệnh gửi lên server
-// ({cmd: "detail" | "config" | "refresh"}). Mỗi coin đang hiện là một mục trên menu bar (logo + giá + % đổi từ
-// 00:00 UTC); bấm vào mở bảng chi tiết (giá, 24h, funding, open interest, long/short) và danh sách coin để
-// ẩn / hiện, thêm, xoá, đổi sàn. stdin đóng (Dash tắt) thì thoát.
+// Menu bar macOS của Dash (giá coin, thời tiết, âm lịch), chạy như process con của Dash (src/menubar.js).
+// stdin: mỗi dòng một JSON từ server ({t: "modules" | "state" | "detail" | "weather" | "lunar" | "error"}); stdout: lệnh gửi
+// lên server ({cmd: "detail" | "config" | "weather" | "weatherAdd" | "refresh"}). Mỗi coin đang hiện là một mục trên menu bar
+// (logo + giá + % đổi từ 00:00 UTC); bấm vào mở bảng chi tiết và danh sách coin để ẩn / hiện, thêm, xoá, đổi sàn.
+// Thời tiết: biểu tượng + nhiệt độ thành phố đầu danh sách; âm lịch: pha trăng + ngày / tháng âm. Mỗi phần bật / tắt
+// riêng (bản tin "modules"). stdin đóng (Dash tắt) thì thoát.
 import AppKit
 import SwiftUI
 
@@ -52,13 +53,129 @@ struct Detail: Decodable {
   let fetchedAt: Double?
 }
 
-struct Incoming: Decodable {
+struct Modules: Decodable {
+  let coin: Bool
+  let weather: Bool
+  let lunar: Bool
+}
+
+struct WeatherNow: Decodable {
+  let temp: Double?
+  let feels: Double?
+  let humidity: Double?
+  let code: Int?
+  let isDay: Bool?
+  let precipitation: Double?
+  let cloud: Double?
+  let pressure: Double?
+  let wind: Double?
+  let windDir: Double?
+  let gusts: Double?
+  let uv: Double?
+  let visibility: Double?
+}
+
+struct WeatherHour: Decodable, Identifiable {
+  let time: String
+  let temp: Double?
+  let code: Int?
+  let rain: Double?
+  let isDay: Bool?
+  var id: String { time }
+}
+
+struct WeatherDay: Decodable, Identifiable {
+  let date: String
+  let label: String
+  let code: Int?
+  let max: Double?
+  let min: Double?
+  let rain: Double?
+  let rainSum: Double?
+  let uv: Double?
+  let sunrise: String?
+  let sunset: String?
+  var id: String { date }
+}
+
+struct City: Decodable, Identifiable {
+  let name: String
+  let country: String?
+  let lat: Double
+  let lon: Double
+  let now: WeatherNow?
+  let hourly: [WeatherHour]?
+  let daily: [WeatherDay]?
+  let aqi: Double?
+  let pm25: Double?
+  var id: String { "\(lat),\(lon)" }
+}
+
+struct WeatherState: Decodable {
+  let refreshMin: Double
+  let cities: [City]
+  let fetchedAt: Double
+}
+
+struct LunarHour: Decodable, Identifiable {
+  let chi: String
+  let range: String
+  let canChi: String
+  let star: String
+  let good: Bool
+  let now: Bool
+  var id: String { chi }
+}
+
+struct Holiday: Decodable, Identifiable {
+  let name: String
+  let date: String
+  let daysLeft: Int
+  var id: String { name + date }
+}
+
+struct Lunar: Decodable {
+  let weekday: String
+  let solar: String
+  let day: Int
+  let month: Int
+  let year: Int
+  let leap: Bool
+  let monthDays: Int
+  let hourCanChi: String
+  let dayCanChi: String
+  let monthCanChi: String
+  let yearCanChi: String
+  let dayNapAm: String
+  let monthNapAm: String
+  let yearNapAm: String
+  let solarTerm: String
+  let dayStar: String
+  let auspicious: Bool
+  let clash: String
+  let hours: [LunarHour]
+  let holidays: [Holiday]
+}
+
+// Bản tin từ server: đọc t trước rồi giải mã phần tương ứng
+struct Head: Decodable {
   let t: String
+  let module: String?
+  let message: String?
+}
+
+struct DetailMsg: Decodable {
   let symbol: String?
   let error: String?
-  let message: String?
   let data: Detail?
 }
+
+struct ModulesMsg: Decodable {
+  let modules: Modules
+  let order: [String]?
+}
+struct WeatherMsg: Decodable { let weather: WeatherState }
+struct LunarMsg: Decodable { let lunar: Lunar }
 
 func send(_ obj: [String: Any]) {
   guard var d = try? JSONSerialization.data(withJSONObject: obj) else { return }
@@ -104,6 +221,90 @@ func clock(_ ms: Double) -> String {
   let f = DateFormatter()
   f.dateFormat = "HH:mm:ss"
   return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+}
+
+func fmtTemp(_ t: Double?) -> String { t.map { "\(Int($0.rounded()))°" } ?? "–" }
+
+// Mã thời tiết WMO -> mô tả và SF Symbol (ngày / đêm)
+func wmo(_ code: Int?, day: Bool = true) -> (text: String, symbol: String) {
+  switch code ?? -1 {
+  case 0: return ("Clear sky", day ? "sun.max.fill" : "moon.stars.fill")
+  case 1: return ("Mainly clear", day ? "sun.max.fill" : "moon.fill")
+  case 2: return ("Partly cloudy", day ? "cloud.sun.fill" : "cloud.moon.fill")
+  case 3: return ("Overcast", "cloud.fill")
+  case 45, 48: return ("Fog", "cloud.fog.fill")
+  case 51, 53, 55: return ("Drizzle", "cloud.drizzle.fill")
+  case 56, 57: return ("Freezing drizzle", "cloud.sleet.fill")
+  case 61: return ("Light rain", "cloud.rain.fill")
+  case 63: return ("Rain", "cloud.rain.fill")
+  case 65: return ("Heavy rain", "cloud.heavyrain.fill")
+  case 66, 67: return ("Freezing rain", "cloud.sleet.fill")
+  case 71, 73, 75, 77: return ("Snow", "cloud.snow.fill")
+  case 80, 81: return ("Rain showers", day ? "cloud.sun.rain.fill" : "cloud.moon.rain.fill")
+  case 82: return ("Violent rain showers", "cloud.heavyrain.fill")
+  case 85, 86: return ("Snow showers", "cloud.snow.fill")
+  case 95: return ("Thunderstorm", "cloud.bolt.rain.fill")
+  case 96, 99: return ("Thunderstorm with hail", "cloud.bolt.rain.fill")
+  default: return ("–", "thermometer.medium")
+  }
+}
+
+// Màu biểu tượng thời tiết / trăng (palette: lớp chính, lớp phụ). Không dùng template (đen trên menu bar) hay multicolor
+// (mây trắng, mất trên nền sáng).
+let moonGold = NSColor(srgbRed: 0.93, green: 0.69, blue: 0.13, alpha: 1)
+func wxColors(_ symbol: String) -> [NSColor] {
+  let cloud = NSColor(srgbRed: 0.58, green: 0.64, blue: 0.72, alpha: 1)
+  let accent: NSColor = symbol.contains("bolt") ? .systemYellow : symbol.contains("sun") ? .systemOrange : symbol.contains("moon") ? moonGold
+    : symbol.contains("snow") ? .systemCyan : .systemBlue
+  return symbol.hasPrefix("cloud") ? [cloud, accent] : symbol.hasPrefix("moonphase") ? [moonGold, moonGold.withAlphaComponent(0.35)] : [accent, accent]
+}
+
+struct WxIcon: View {
+  let symbol: String
+  var body: some View {
+    let c = wxColors(symbol)
+    Image(systemName: symbol).symbolRenderingMode(.palette).foregroundStyle(Color(nsColor: c[0]), Color(nsColor: c[1]))
+  }
+}
+
+@MainActor func barSymbol(_ symbol: String, _ label: String) -> NSImage? {
+  let cfg = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular).applying(NSImage.SymbolConfiguration(paletteColors: wxColors(symbol)))
+  let img = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(cfg)
+  img?.isTemplate = false
+  return img
+}
+
+func compass(_ deg: Double?) -> String {
+  guard let deg else { return "" }
+  return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Int((deg / 45).rounded()) % 8]
+}
+
+// US AQI: mức và màu theo thang của EPA
+func aqiLevel(_ v: Double) -> (String, Color) {
+  switch v {
+  case ..<51: return ("Good", .green)
+  case ..<101: return ("Moderate", Color(red: 0.8, green: 0.6, blue: 0))
+  case ..<151: return ("Unhealthy for sensitive groups", .orange)
+  case ..<201: return ("Unhealthy", .red)
+  case ..<301: return ("Very unhealthy", .purple)
+  default: return ("Hazardous", Color(red: 0.5, green: 0, blue: 0.13))
+  }
+}
+
+func uvLevel(_ v: Double) -> String {
+  switch v {
+  case ..<3: return "low"
+  case ..<6: return "moderate"
+  case ..<8: return "high"
+  case ..<11: return "very high"
+  default: return "extreme"
+  }
+}
+
+// Pha trăng theo ngày âm (1 = sóc, 15 = rằm)
+func moonSymbol(_ day: Int) -> String {
+  let names = ["new.moon", "waxing.crescent", "first.quarter", "waxing.gibbous", "full.moon", "waning.gibbous", "last.quarter", "waning.crescent"]
+  return "moonphase." + names[Int((Double(day - 1) / 29.53 * 8).rounded()) % 8]
 }
 
 func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen) : Color(nsColor: .systemRed) }
@@ -181,6 +382,14 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
   @Published var selected: String?
   @Published var message: String?
   @Published var newSymbol = "" // ô thêm coin (swiftc của Command Line Tools không có plugin macro nên không dùng @State)
+  @Published var modules = Modules(coin: false, weather: false, lunar: false)
+  var order = ["coin", "weather", "lunar"] // thứ tự các phần trên menu bar, trái sang phải
+  @Published var mode = "coin" // bảng đang mở: coin, weather, lunar
+  @Published var weather: WeatherState?
+  @Published var weatherMessage: String?
+  @Published var city: String? // thành phố đang xem trong bảng (id)
+  @Published var newCity = ""
+  @Published var lunar: Lunar?
 
   var futures: Bool { state?.market != "spot" }
   func coin(_ s: String) -> Coin? { state?.coins.first { $0.symbol == s } }
@@ -216,6 +425,38 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
     guard let st = state, !s.isEmpty else { return }
     if !st.coins.contains(where: { $0.symbol == s }) { config(["coins": st.coins.map(\.symbol) + [s]]) }
     select(s)
+  }
+
+  // ---------- thời tiết ----------
+  var selectedCity: City? { weather?.cities.first { $0.id == city } ?? weather?.cities.first }
+
+  func weatherConfig(_ patch: [String: Any]) {
+    weatherMessage = nil
+    send(["cmd": "weather", "patch": patch])
+  }
+
+  func setCities(_ list: [City]) {
+    weatherConfig(["cities": list.map { ["name": $0.name, "country": $0.country ?? "", "lat": $0.lat, "lon": $0.lon] as [String: Any] }])
+  }
+
+  // Thành phố đầu danh sách là cái hiện trên menu bar
+  func pinCity(_ c: City) {
+    guard let list = weather?.cities else { return }
+    setCities([c] + list.filter { $0.id != c.id })
+  }
+
+  func removeCity(_ c: City) {
+    guard let list = weather?.cities else { return }
+    if city == c.id { city = nil }
+    setCities(list.filter { $0.id != c.id })
+  }
+
+  func addCity() {
+    let name = newCity.trimmingCharacters(in: .whitespaces)
+    guard !name.isEmpty else { return }
+    weatherMessage = nil
+    newCity = ""
+    send(["cmd": "weatherAdd", "name": name])
   }
 }
 
@@ -347,7 +588,7 @@ struct DetailView: View {
   }
 }
 
-struct PanelView: View {
+struct CoinPanel: View {
   @ObservedObject var model: Model
 
   var body: some View {
@@ -436,6 +677,221 @@ struct PanelView: View {
   }
 }
 
+// ---------- bảng thời tiết ----------
+struct WeatherPanel: View {
+  @ObservedObject var model: Model
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let c = model.selectedCity {
+        current(c)
+      } else if model.weather == nil {
+        HStack(spacing: 6) {
+          ProgressView().controlSize(.small)
+          Text("Loading weather…").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+      } else {
+        Text("No cities yet. Add one below.").font(.system(size: 12)).foregroundStyle(.secondary)
+      }
+
+      SectionHeader(title: "Cities")
+      VStack(spacing: 1) {
+        ForEach(model.weather?.cities ?? []) { c in cityRow(c) }
+      }
+      HStack(spacing: 6) {
+        TextField("Add city, e.g. Da Nang", text: $model.newCity)
+          .textFieldStyle(.roundedBorder).font(.system(size: 11))
+          .onSubmit { model.addCity() }
+        Button("Add") { model.addCity() }.controlSize(.small).disabled(model.newCity.trimmingCharacters(in: .whitespaces).isEmpty)
+      }
+
+      HStack {
+        Text(model.weatherMessage ?? "Updated \(model.weather.map { $0.fetchedAt > 0 ? clock($0.fetchedAt) : "–" } ?? "–") · Open-Meteo")
+          .font(.system(size: 10)).foregroundColor(model.weatherMessage == nil ? .secondary : .red).lineLimit(2)
+        Spacer()
+        if let w = model.weather {
+          let intervals = Array(Set([5, 10, 15, 30, 60, Int(w.refreshMin)])).sorted()
+          Picker("", selection: Binding(get: { Int(w.refreshMin) }, set: { model.weatherConfig(["refreshMin": $0]) })) {
+            ForEach(intervals, id: \.self) { Text("\($0)m").tag($0) }
+          }
+          .labelsHidden().frame(width: 58).controlSize(.small).help("Refresh interval")
+        }
+        Button {
+          model.weatherMessage = nil
+          send(["cmd": "refresh", "module": "weather"])
+        } label: { Image(systemName: "arrow.clockwise") }
+          .buttonStyle(.borderless).help("Refresh now")
+      }
+    }
+    .padding(14)
+    .frame(width: 330)
+  }
+
+  @ViewBuilder private func current(_ c: City) -> some View {
+    let n = c.now
+    let today = c.daily?.first
+    let w = wmo(n?.code, day: n?.isDay ?? true)
+    HStack(spacing: 10) {
+      WxIcon(symbol: w.symbol).font(.system(size: 30)).frame(width: 40)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(c.name).font(.system(size: 14, weight: .bold))
+        Text(w.text).font(.system(size: 11)).foregroundStyle(.secondary)
+      }
+      Spacer()
+      VStack(alignment: .trailing, spacing: 1) {
+        Text(fmtTemp(n?.temp)).font(.system(size: 22, weight: .semibold)).monospacedDigit()
+        Text("H \(fmtTemp(today?.max))  L \(fmtTemp(today?.min))").font(.system(size: 10)).monospacedDigit().foregroundStyle(.secondary)
+      }
+    }
+
+    if let hours = c.hourly, !hours.isEmpty {
+      SectionHeader(title: "Next 24 hours")
+      HStack(spacing: 0) {
+        ForEach(Array(hours.enumerated()).filter { $0.offset % 3 == 0 }.map(\.element)) { h in
+          VStack(spacing: 3) {
+            Text(h.time).font(.system(size: 9)).foregroundStyle(.secondary)
+            WxIcon(symbol: wmo(h.code, day: h.isDay ?? true).symbol).font(.system(size: 13)).frame(height: 16)
+            Text(fmtTemp(h.temp)).font(.system(size: 11, weight: .medium))
+            Text(h.rain.map { "\(Int($0))%" } ?? "").font(.system(size: 9)).foregroundColor(.blue.opacity(0.8))
+          }
+          .monospacedDigit().frame(maxWidth: .infinity)
+        }
+      }
+    }
+
+    SectionHeader(title: "Now")
+    Row("Feels like", fmtTemp(n?.feels))
+    Row("Humidity", n?.humidity.map { "\(Int($0))%" } ?? "–")
+    Row("Wind", n?.wind.map { "\(Int($0.rounded())) km/h \(compass(n?.windDir))" } ?? "–")
+    Row("Gusts", n?.gusts.map { "\(Int($0.rounded())) km/h" } ?? "–")
+    Row("UV index", n?.uv.map { String(format: "%.1f (%@)", $0, uvLevel($0)) } ?? "–")
+    Row("Precipitation", n?.precipitation.map { String(format: "%.1f mm", $0) } ?? "–")
+    Row("Cloud cover", n?.cloud.map { "\(Int($0))%" } ?? "–")
+    Row("Pressure", n?.pressure.map { "\(Int($0.rounded())) hPa" } ?? "–")
+    Row("Visibility", n?.visibility.map { String(format: "%.1f km", $0 / 1000) } ?? "–")
+    if let aqi = c.aqi {
+      let lv = aqiLevel(aqi)
+      Row("Air quality (US AQI)", "\(Int(aqi)) · \(lv.0)" + (c.pm25.map { String(format: " · PM2.5 %.0f", $0) } ?? ""), color: lv.1)
+    }
+    if let t = today { Row("Sunrise / sunset", "\(t.sunrise ?? "–") / \(t.sunset ?? "–")") }
+
+    if let days = c.daily, !days.isEmpty {
+      SectionHeader(title: "\(days.count)-day forecast")
+      VStack(spacing: 3) {
+        ForEach(days) { d in
+          HStack(spacing: 6) {
+            Text(d.label).frame(width: 40, alignment: .leading)
+            WxIcon(symbol: wmo(d.code).symbol).frame(width: 20)
+            Text(d.rain.map { "\(Int($0))%" } ?? "").foregroundColor(.blue.opacity(0.8)).frame(width: 34, alignment: .trailing)
+            Spacer()
+            Text(fmtTemp(d.min)).foregroundStyle(.secondary).frame(width: 32, alignment: .trailing)
+            Text(fmtTemp(d.max)).frame(width: 32, alignment: .trailing)
+          }
+          .font(.system(size: 11)).monospacedDigit()
+        }
+      }
+    }
+  }
+
+  private func cityRow(_ c: City) -> some View {
+    let first = model.weather?.cities.first?.id == c.id
+    return HStack(spacing: 7) {
+      WxIcon(symbol: wmo(c.now?.code, day: c.now?.isDay ?? true).symbol).frame(width: 18)
+      Text(c.name).font(.system(size: 12, weight: .medium))
+      Text(c.country ?? "").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+      Spacer(minLength: 4)
+      Text(fmtTemp(c.now?.temp)).font(.system(size: 11)).monospacedDigit()
+      Button { model.pinCity(c) } label: { Image(systemName: first ? "pin.fill" : "pin").frame(width: 16) }
+        .buttonStyle(.borderless).disabled(first).help(first ? "Shown in the menu bar" : "Show in the menu bar")
+      Button { model.removeCity(c) } label: { Image(systemName: "xmark").frame(width: 12) }
+        .buttonStyle(.borderless).help("Remove city")
+    }
+    .padding(.vertical, 3)
+    .padding(.horizontal, 6)
+    .background(RoundedRectangle(cornerRadius: 5).fill(model.selectedCity?.id == c.id ? Color.accentColor.opacity(0.18) : .clear))
+    .contentShape(Rectangle())
+    .onTapGesture { model.city = c.id }
+  }
+}
+
+// ---------- bảng âm lịch ----------
+struct LunarPanel: View {
+  @ObservedObject var model: Model
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let l = model.lunar {
+        content(l)
+      } else {
+        HStack(spacing: 6) {
+          ProgressView().controlSize(.small)
+          Text("Loading…").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+      }
+    }
+    .padding(14)
+    .frame(width: 320)
+  }
+
+  @ViewBuilder private func content(_ l: Lunar) -> some View {
+    HStack(spacing: 10) {
+      WxIcon(symbol: moonSymbol(l.day)).font(.system(size: 30)).frame(width: 40)
+      VStack(alignment: .leading, spacing: 1) {
+        Text("\(l.day) / \(l.month)\(l.leap ? " (leap)" : "")").font(.system(size: 20, weight: .bold)).monospacedDigit()
+        Text("\(l.yearCanChi) · \(l.monthDays)-day month").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+      }
+      Spacer()
+      VStack(alignment: .trailing, spacing: 1) {
+        Text(l.weekday).font(.system(size: 12, weight: .semibold))
+        Text(l.solar).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+      }
+    }
+
+    SectionHeader(title: "Can chi")
+    Row("Hour", l.hourCanChi)
+    Row("Day", "\(l.dayCanChi) · \(l.dayNapAm)")
+    Row("Month", "\(l.monthCanChi) · \(l.monthNapAm)")
+    Row("Year", "\(l.yearCanChi) · \(l.yearNapAm)")
+
+    SectionHeader(title: "Day")
+    Row("Solar term", l.solarTerm)
+    Row("Day star", "\(l.dayStar) · \(l.auspicious ? "Hoàng đạo" : "Hắc đạo")", color: l.auspicious ? .green : .orange)
+    Row("Clashes with", "\(l.clash) age")
+
+    SectionHeader(title: "Hours")
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
+      ForEach(l.hours) { h in
+        VStack(spacing: 1) {
+          Text(h.chi).font(.system(size: 11, weight: .semibold))
+          Text(h.range.replacingOccurrences(of: ":00", with: "").replacingOccurrences(of: ":59", with: "")).font(.system(size: 9)).monospacedDigit()
+        }
+        .foregroundColor(h.good ? .green : .secondary)
+        .frame(maxWidth: .infinity).padding(.vertical, 3)
+        .background(RoundedRectangle(cornerRadius: 5).fill(h.now ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.07)))
+        .help("\(h.canChi) · \(h.star)\(h.good ? " (auspicious)" : "") · \(h.range)")
+      }
+    }
+
+    if !l.holidays.isEmpty {
+      SectionHeader(title: "Upcoming")
+      ForEach(l.holidays) { h in
+        Row(h.name, h.daysLeft == 0 ? "\(h.date) · today" : "\(h.date) · in \(h.daysLeft) d", color: h.daysLeft == 0 ? .green : nil)
+      }
+    }
+  }
+}
+
+struct RootView: View {
+  @ObservedObject var model: Model
+  var body: some View {
+    switch model.mode {
+    case "weather": WeatherPanel(model: model)
+    case "lunar": LunarPanel(model: model)
+    default: CoinPanel(model: model)
+    }
+  }
+}
+
 // Logo bên trái, giá chữ to dòng trên, % đổi chữ nhỏ dòng dưới (kiểu Stats). Ảnh vẽ lại theo giao diện menu bar (sáng / tối)
 // lúc hiển thị nên labelColor đúng màu.
 @MainActor func barImage(_ logo: NSImage, _ price: String, _ change: Double?) -> NSImage {
@@ -457,13 +913,13 @@ struct PanelView: View {
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   let model = Model()
   let popover = NSPopover()
-  var items: [String: NSStatusItem] = [:]
+  var items: [String: NSStatusItem] = [:] // mọi mục trên menu bar: mã coin (hoặc "_"), "weather", "lunar"
   var order: [String] = []
   var timer: Timer?
   var lastClose = (key: "", at: Date.distantPast)
 
   func applicationDidFinishLaunching(_ note: Notification) {
-    let host = NSHostingController(rootView: PanelView(model: model))
+    let host = NSHostingController(rootView: RootView(model: model))
     host.sizingOptions = [.preferredContentSize]
     popover.contentViewController = host
     popover.behavior = .transient
@@ -472,58 +928,114 @@ struct PanelView: View {
   }
 
   func receive(_ data: Data) {
-    guard let msg = try? JSONDecoder().decode(Incoming.self, from: data) else { return }
+    let dec = JSONDecoder()
+    guard let msg = try? dec.decode(Head.self, from: data) else { return }
     switch msg.t {
+    case "modules":
+      guard let m = try? dec.decode(ModulesMsg.self, from: data) else { return }
+      model.modules = m.modules
+      if let o = m.order { model.order = o }
+      if !m.modules.coin { model.state = nil }
+      if !m.modules.weather { model.weather = nil; model.weatherMessage = nil }
+      if !m.modules.lunar { model.lunar = nil }
+    case "weather":
+      guard let w = try? dec.decode(WeatherMsg.self, from: data) else { return }
+      model.weather = w.weather
+      model.weatherMessage = nil
+    case "lunar":
+      guard let l = try? dec.decode(LunarMsg.self, from: data) else { return }
+      model.lunar = l.lunar
     case "state":
-      guard let st = try? JSONDecoder().decode(AppState.self, from: data) else { return }
+      guard let st = try? dec.decode(AppState.self, from: data) else { return }
       model.state = st
       model.message = nil
       if model.selected == nil || model.coin(model.selected!) == nil { model.selected = st.coins.first?.symbol }
-      render()
     case "detail":
-      guard let s = msg.symbol else { return }
-      if let d = msg.data {
+      guard let m = try? dec.decode(DetailMsg.self, from: data), let s = m.symbol else { return }
+      if let d = m.data {
         model.details[s] = d
         model.detailErrors[s] = nil
       } else {
-        model.detailErrors[s] = msg.error ?? "No data"
+        model.detailErrors[s] = m.error ?? "No data"
       }
+      return
     case "error":
-      model.message = msg.message
+      if msg.module == "weather" { model.weatherMessage = msg.message } else { model.message = msg.message }
     default:
-      break
+      return
     }
+    render()
   }
 
-  // Mỗi coin đang hiện là một mục; không còn coin nào hiện thì để một biểu tượng ₿ để vẫn mở được bảng
+  func makeItem(_ id: String) -> NSStatusItem {
+    let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    it.button?.target = self
+    it.button?.action = #selector(clicked(_:))
+    it.button?.identifier = NSUserInterfaceItemIdentifier(id)
+    it.button?.imagePosition = .imageLeft
+    return it
+  }
+
+  // Mỗi coin đang hiện là một mục (không còn coin nào hiện thì một biểu tượng ₿ để vẫn mở được bảng)
+  var coinKeys: [String] {
+    guard model.modules.coin, let st = model.state else { return [] }
+    let visible = st.coins.filter { !st.hidden.contains($0.symbol) }.map(\.symbol)
+    return visible.isEmpty ? ["_"] : visible
+  }
+
+  // Dựng các mục theo thứ tự cấu hình (phần nào bật và đã có dữ liệu), rồi vẽ nội dung. Đổi danh sách thì tạo lại hết:
+  // mục tạo sau nằm bên trái nên tạo ngược để mục đầu danh sách đứng trái cùng.
   func render() {
-    guard let st = model.state else { return }
-    let visible = st.coins.filter { !st.hidden.contains($0.symbol) }
-    let keys = visible.isEmpty ? ["_"] : visible.map(\.symbol)
+    let m = model.modules
+    let keys = model.order.flatMap { g -> [String] in
+      switch g {
+      case "coin": return coinKeys
+      case "weather": return m.weather && (model.weather != nil || model.weatherMessage != nil) ? ["weather"] : []
+      case "lunar": return m.lunar && model.lunar != nil ? ["lunar"] : []
+      default: return []
+      }
+    }
     if keys != order {
-      let reopen = popover.isShown
-      popover.close()
+      let shown = popover.isShown ? lastClose.key : nil
+      if shown != nil { popover.close() }
       items.values.forEach { NSStatusBar.system.removeStatusItem($0) }
       items = [:]
-      // mục tạo sau nằm bên trái, nên tạo ngược để coin đầu danh sách đứng trái cùng
-      for k in keys.reversed() {
-        let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        it.button?.target = self
-        it.button?.action = #selector(clicked(_:))
-        it.button?.identifier = NSUserInterfaceItemIdentifier(k)
-        it.button?.imagePosition = .imageLeft
-        items[k] = it
-      }
+      for k in keys.reversed() { items[k] = makeItem(k) }
       order = keys
-      if reopen, let k = order.first, let b = items[k]?.button { show(from: b, key: k) }
+      if let k = shown, let target = items[k] != nil ? k : (model.mode == "coin" ? coinKeys.first : nil), let b = items[target]?.button {
+        show(from: b, key: target)
+      }
     }
-    if visible.isEmpty, let b = items["_"]?.button {
+    renderCoins()
+    renderWeather()
+    renderLunar()
+  }
+
+  func renderWeather() {
+    guard let b = items["weather"]?.button else { return }
+    let c = model.weather?.cities.first
+    let w = wmo(c?.now?.code, day: c?.now?.isDay ?? true)
+    b.image = barSymbol(w.symbol, w.text)
+    b.title = c?.now?.temp.map { " " + fmtTemp($0) } ?? (model.weatherMessage == nil ? " …" : " ?")
+    b.toolTip = c.map { "\($0.name) · \(w.text)" } ?? "Weather"
+    if let e = model.weatherMessage { b.toolTip = (b.toolTip ?? "") + "\n" + e }
+  }
+
+  func renderLunar() {
+    guard let l = model.lunar, let b = items["lunar"]?.button else { return }
+    b.image = barSymbol(moonSymbol(l.day), "Lunar date")
+    b.title = " \(l.day)/\(l.month)"
+    b.toolTip = "Lunar \(l.day)/\(l.month)\(l.leap ? " (leap)" : "") · \(l.dayCanChi) day, \(l.yearCanChi) year"
+  }
+
+  func renderCoins() {
+    guard let st = model.state else { return }
+    if let b = items["_"]?.button {
       b.image = NSImage(systemSymbolName: "bitcoinsign.circle", accessibilityDescription: "Coin prices")
       b.title = ""
       b.toolTip = "Coin prices"
-      return
     }
-    for c in visible {
+    for c in st.coins {
       guard let b = items[c.symbol]?.button else { continue }
       b.title = ""
       b.imagePosition = .imageOnly
@@ -540,17 +1052,19 @@ struct PanelView: View {
       return
     }
     if lastClose.key == key && Date().timeIntervalSince(lastClose.at) < 0.3 { return }
-    if key != "_" { model.selected = key }
+    if key != "_" && key != "weather" && key != "lunar" { model.selected = key }
     show(from: sender, key: key)
   }
 
   func show(from button: NSStatusBarButton, key: String) {
     lastClose.key = key
+    model.mode = key == "weather" || key == "lunar" ? key : "coin"
     NSApp.activate(ignoringOtherApps: true)
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     popover.contentViewController?.view.window?.makeKey()
-    model.requestDetail()
     timer?.invalidate()
+    guard model.mode == "coin" else { return }
+    model.requestDetail()
     let every = max(5, model.state?.refreshSec ?? 15)
     timer = Timer.scheduledTimer(withTimeInterval: every, repeats: true) { _ in
       MainActor.assumeIsolated { self.model.requestDetail() }

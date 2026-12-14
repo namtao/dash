@@ -238,7 +238,12 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - On macOS each tracked coin shows in the menu bar as its logo, the price in USDT and the change since 00:00 UTC (green when up, red when down). Logos, names and market caps come from CoinGecko; logos are cached in `.cache/coin-logos`.
 - Click a coin for a details panel: price, 24-hour chart (1-hour candles), 24h change / high / low / volume and market cap; on futures also mark and index price, funding rate with a countdown to the next funding, open interest (coins and USD) and the long/short account ratio.
 - The panel lists every coin: click one to see its details, use the eye to show or hide it in the menu bar, ✕ to remove it, or add a symbol. Pick the exchange (Binance, OKX, Bitget), the market (USDT perpetual futures or spot) and the refresh interval (default 15 seconds) at the bottom. A symbol the exchange does not list shows "Not listed".
-- Dash builds the small menu bar app from `src/menubar/CoinBar.swift` with `swiftc` (Xcode Command Line Tools) into `.cache/menubar` and runs it while the server runs; the server fetches the exchanges' public APIs (no API key) and feeds it. Turn it off in **Settings → Menu bar** (takes effect at once), or with `DASH_NO_MENUBAR=1` for the whole server. Saved in `projects.json` under `crypto`.
+- Dash builds the small menu bar app from `src/menubar/DashBar.swift` with `swiftc` (Xcode Command Line Tools) into `.cache/menubar` and runs it while the server runs; the server fetches the exchanges' public APIs (no API key) and feeds it. Turn it off in **Settings → Menu bar** (takes effect at once), or with `DASH_NO_MENUBAR=1` for the whole server. Saved in `projects.json` under `crypto`.
+
+### Weather and lunar date (macOS menu bar)
+- Weather shows an icon and the current temperature of the first city in your list. Click it for the details: feels like, humidity, wind, gusts, UV, pressure, cloud, visibility, air quality (US AQI, PM2.5), sunrise and sunset, the next 24 hours and a 7-day forecast. In the panel pick a city to view, pin one to show it in the menu bar, remove one, add one by name, or change the refresh interval (default 15 minutes). Data comes from Open-Meteo (no API key). Saved in `projects.json` under `weather`.
+- The lunar date shows the moon phase and the Vietnamese lunar day/month. Click it for can chi of the hour, day, month and year with nạp âm, the solar term, the day star (hoàng đạo / hắc đạo), the clashing age, the 12 two-hour periods (auspicious ones in green) and upcoming holidays. It is computed locally (UTC+7), no network.
+- Turn each one on or off in **Settings → Menu bar**; both are off by default. **Menu bar order** sets the order of coins, weather and lunar date from left to right.
 
 ### Database
 - Dash connects only when you open a connection in the tree, pick a database or run a query. Right-click a connection to **Disconnect**.
@@ -319,6 +324,7 @@ You normally don't edit this file by hand, because Dash writes everything you ch
     "keybindings": { "terminal.new": "Alt+T" }   // only the shortcuts you changed
   },
   "crypto": { "exchange": "binance", "market": "futures", "refreshSec": 15, "coins": ["BTC", "ETH"], "hidden": [] },
+  "weather": { "refreshMin": 15, "cities": [{ "name": "Hanoi", "country": "Vietnam", "lat": 21.0245, "lon": 105.84117 }] },
   "ssh": [{ "id": "web", "label": "Web server", "host": "203.0.113.10", "port": 22, "user": "deploy", "forwards": [{ "local": 15432, "host": "localhost", "remote": 5432 }] }],
   "databases": [{ "id": "local", "name": "local", "type": "postgres", "host": "localhost", "port": 5432, "user": "postgres", "password": "…", "database": "app" }],
   "projects": [
@@ -371,7 +377,9 @@ src/code-tools.js         external formatters and linters
 src/claude-update.js      `claude update` on a schedule
 src/claude.js             Claude Agent SDK sessions and usage limits
 src/crypto-prices.js      coin prices and details (Binance, OKX, Bitget, CoinGecko public APIs)
-src/menubar.js            builds and runs the macOS menu bar app (src/menubar/CoinBar.swift)
+src/weather.js            weather forecast and air quality (Open-Meteo public APIs)
+src/lunar.js              Vietnamese lunar calendar (can chi, solar terms, auspicious hours, holidays)
+src/menubar.js            builds and runs the macOS menu bar app (src/menubar/DashBar.swift)
 src/db/                   drivers (postgres, mysql, mssql, sqlite), query/save, backup/restore
 src/python-env.js, src/package-manager.js, src/project-detect.js, src/system-tools.js
 shell-integration/        zsh/bash hooks loaded into Dash terminals

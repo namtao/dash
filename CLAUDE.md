@@ -61,7 +61,7 @@ Dash is a local workspace (terminals, editor, git, Claude Code, databases, proje
   Use files in a temp folder for UI tests.
 - **Testing without touching the user's instance:** run a second server with
   `DASH_CONFIG=<copy of projects.json> DASH_STATE=<tmp file> PORT=8898 DASH_NO_AUTOSTART=1 DASH_NO_MENUBAR=1 node server.js`
-  (`DASH_NO_MENUBAR=1` keeps a second set of coin prices off the macOS menu bar).
+  (`DASH_NO_MENUBAR=1` keeps a second set of coin prices, weather and lunar items off the macOS menu bar).
   It still shares `logs/`; delete any test log folders afterwards. Signing in to the test server (do this, don't guess):
   1. Set a password before starting it. The auth file is `.dash-auth.json` next to `DASH_CONFIG`, and `src/auth.js`
      needs a TTY: `(sleep 1; printf 'pw-test-12345\r'; sleep 1; printf 'pw-test-12345\r'; sleep 2) | DASH_CONFIG=<tmp>/cfg.json script -q /dev/null node src/auth.js`.

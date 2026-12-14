@@ -146,7 +146,7 @@ route("PUT", "/api/config", async (req) => {
 route("PUT", "/api/workspace", async (req) => {
   const patch = await readBody(req);
   const out = store.updateSection("workspace", { ...store.load().workspace, ...patch });
-  if ("coinMenuBar" in patch) menubar.sync();
+  if (["coinMenuBar", "weatherMenuBar", "lunarMenuBar", "menuBarOrder"].some((k) => k in patch)) menubar.sync();
   return out;
 });
 // Ảnh nền tải lên từ trình duyệt: lưu trong .cache/backgrounds (đã gitignore), chỉ giữ ảnh mới nhất, rồi trỏ workspace.background tới đó
@@ -916,7 +916,7 @@ front.listen(listenPort, listenHost, () => {
   if (!process.env.DASH_NO_AUTOSTART) runner.autostart();
   claudeUpdate.schedule(claude.claudeBinary);
   claudeWarmup.schedule({ findBinary: claude.claudeBinary, readUsage: claude.usage });
-  menubar.start(); // giá coin trên menu bar macOS
+  menubar.start(); // giá coin, thời tiết, âm lịch trên menu bar macOS
   claudeManager.setBinary(() => claude.claudeBinary() || "claude");
   syncTailscale().catch(() => {});
 });

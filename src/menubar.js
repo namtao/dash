@@ -1,24 +1,40 @@
-// Giá coin trên menu bar macOS. Dash dịch src/menubar/CoinBar.swift bằng swiftc (Xcode Command Line Tools) vào
-// .cache/menubar rồi chạy nó như process con: server lấy giá và gửi xuống stdin từng dòng JSON, app gửi lệnh
-// (xem chi tiết, thêm / xoá / ẩn coin, đổi sàn) lên stdout. stdin đóng (Dash tắt, kể cả bị kill) thì app tự thoát.
-// Bật / tắt trong Settings (workspace.coinMenuBar); DASH_NO_MENUBAR=1 tắt hẳn (server test chạy song song với bản chính).
+// Menu bar macOS: giá coin, thời tiết, âm lịch. Dash dịch src/menubar/DashBar.swift bằng swiftc (Xcode Command Line Tools)
+// vào .cache/menubar rồi chạy nó như process con: server lấy dữ liệu và gửi xuống stdin từng dòng JSON, app gửi lệnh
+// (xem chi tiết coin, đổi cấu hình coin / thành phố, làm mới) lên stdout. stdin đóng (Dash tắt, kể cả bị kill) thì app tự thoát.
+// Mỗi phần bật / tắt riêng trong Settings (workspace.coinMenuBar / weatherMenuBar / lunarMenuBar); tắt hết thì app thoát.
+// DASH_NO_MENUBAR=1 tắt hẳn (server test chạy song song với bản chính).
 const fs = require("fs");
 const path = require("path");
 const readline = require("readline");
 const { execFile, spawn } = require("child_process");
 const store = require("./store");
 const cryptoPrices = require("./crypto-prices");
+const weather = require("./weather");
+const lunar = require("./lunar");
 
-const SRC = path.join(__dirname, "menubar", "CoinBar.swift");
-const BIN = path.join(store.ROOT, ".cache", "menubar", "coin-bar");
+const SRC = path.join(__dirname, "menubar", "DashBar.swift");
+const BIN = path.join(store.ROOT, ".cache", "menubar", "dash-bar");
+
+// Mỗi phần: công tắc trong workspace, chu kỳ gửi, bản tin gửi xuống app
+const MODULES = {
+  coin: { key: "coinMenuBar", every: () => store.load().crypto.refreshSec * 1000, msg: async (force) => ({ t: "state", ...(await cryptoPrices.prices(force)) }) },
+  weather: { key: "weatherMenuBar", every: () => store.load().weather.refreshMin * 60e3, msg: async (force) => ({ t: "weather", weather: await weather.forecast(force) }) },
+  // âm lịch tính tại chỗ: gửi lại đầu mỗi phút để giờ can chi và ngày luôn đúng
+  lunar: { key: "lunarMenuBar", every: () => 60e3 - (Date.now() % 60e3) + 200, msg: async () => ({ t: "lunar", lunar: lunar.today() }) },
+};
 
 let child = null;
-let timer = null;
 let stopping = false;
 let restarts = 0;
 let starting = false;
+const timers = {};
+const active = {};
 
-const enabled = () => process.platform === "darwin" && process.env.DASH_NO_MENUBAR !== "1" && store.load().workspace.coinMenuBar;
+const modules = () => {
+  const ws = store.load().workspace;
+  return Object.fromEntries(Object.entries(MODULES).map(([m, { key }]) => [m, Boolean(ws[key])]));
+};
+const enabled = () => process.platform === "darwin" && process.env.DASH_NO_MENUBAR !== "1" && Object.values(modules()).some(Boolean);
 
 const send = (msg) => child?.stdin.writable && child.stdin.write(JSON.stringify(msg) + "\n");
 
@@ -36,15 +52,33 @@ function build() {
   );
 }
 
-// Gửi giá mới rồi hẹn lượt sau theo refreshSec; đổi cấu hình thì gọi lại ngay
-async function tick(force = false) {
-  clearTimeout(timer);
+// Gửi dữ liệu mới của một phần rồi hẹn lượt sau; đổi cấu hình thì gọi lại ngay. Lỗi thì thử lại sau tối đa một phút.
+async function tick(mod, force = false) {
+  clearTimeout(timers[mod]);
+  if (!child || !active[mod]) return;
+  let wait = MODULES[mod].every();
   try {
-    send({ t: "state", ...(await cryptoPrices.prices(force)) });
+    send(await MODULES[mod].msg(force));
   } catch (e) {
-    send({ t: "error", message: e.message });
+    send({ t: "error", module: mod, message: e.message });
+    wait = Math.min(wait, 60e3);
   }
-  if (child) timer = setTimeout(tick, store.load().crypto.refreshSec * 1000);
+  if (child && active[mod]) timers[mod] = setTimeout(() => tick(mod), wait);
+}
+
+// Báo app phần nào đang bật, bắt đầu / dừng vòng lấy dữ liệu theo đó
+function syncModules() {
+  const on = modules();
+  send({ t: "modules", modules: on, order: store.load().workspace.menuBarOrder.split(",") });
+  for (const m of Object.keys(MODULES)) {
+    if (on[m] && !active[m]) {
+      active[m] = true;
+      tick(m);
+    } else if (!on[m] && active[m]) {
+      active[m] = false;
+      clearTimeout(timers[m]);
+    }
+  }
 }
 
 async function handle(line) {
@@ -66,12 +100,20 @@ async function handle(line) {
       const { exchange, market, refreshSec, coins, hidden } = m.patch;
       const patch = Object.fromEntries(Object.entries({ exchange, market, refreshSec, coins, hidden }).filter(([, v]) => v !== undefined));
       store.updateSection("crypto", { ...store.load().crypto, ...patch });
-      await tick(true);
+      await tick("coin", true);
+    } else if (m.cmd === "weather" && m.patch && typeof m.patch === "object") {
+      const { cities, refreshMin } = m.patch;
+      const patch = Object.fromEntries(Object.entries({ cities, refreshMin }).filter(([, v]) => v !== undefined));
+      store.updateSection("weather", { ...store.load().weather, ...patch });
+      await tick("weather");
+    } else if (m.cmd === "weatherAdd") {
+      await weather.addCity(m.name);
+      await tick("weather");
     } else if (m.cmd === "refresh") {
-      await tick(true);
+      await tick(MODULES[m.module] ? m.module : "coin", true);
     }
   } catch (e) {
-    send({ t: "error", message: e.message });
+    send({ t: "error", module: m.cmd === "weather" || m.cmd === "weatherAdd" ? "weather" : m.module || "coin", message: e.message });
   }
 }
 
@@ -82,7 +124,10 @@ function launch() {
   child.on("error", (e) => console.error("Menu bar:", e.message));
   child.on("exit", (code, sig) => {
     child = null;
-    clearTimeout(timer);
+    for (const m of Object.keys(MODULES)) {
+      active[m] = false;
+      clearTimeout(timers[m]);
+    }
     if (stopping) return;
     // App chết bất thường thì mở lại, chờ lâu dần để khỏi lặp vô hạn khi nó hỏng hẳn
     const wait = Math.min(300, 5 * 2 ** restarts++);
@@ -90,7 +135,7 @@ function launch() {
     setTimeout(() => !stopping && !child && launch(), wait * 1000);
   });
   setTimeout(() => (restarts = 0), 60e3).unref();
-  tick();
+  syncModules();
 }
 
 function start() {
@@ -105,11 +150,10 @@ function start() {
 
 function stop() {
   stopping = true;
-  clearTimeout(timer);
   child?.kill();
 }
 
-// Settings vừa đổi công tắc: bật hoặc tắt app theo cấu hình mới
-const sync = () => (enabled() ? start() : stop());
+// Settings vừa đổi công tắc: bật / tắt app, hoặc chỉ bật / tắt từng phần khi app đang chạy
+const sync = () => (!enabled() ? stop() : child ? syncModules() : start());
 
 module.exports = { start, stop, sync };
