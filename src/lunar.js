@@ -1,6 +1,7 @@
 // Âm lịch Việt Nam cho menu bar macOS (src/menubar.js): thuật toán của Hồ Ngọc Đức (múi giờ +7), tính tại chỗ, không gọi
 // mạng. Trả về ngày âm, can chi giờ / ngày / tháng / năm, nạp âm, tiết khí, sao trực nhật, hoàng đạo / hắc đạo, tuổi xung,
-// 12 giờ trong ngày và các ngày lễ sắp tới.
+// 12 giờ trong ngày, trực, nhị thập bát tú, ngày kỵ, hướng xuất hành, tuổi xung, tiết khí kế tiếp, ngày lễ sắp tới và
+// lưới tháng dương kèm ngày âm. Bảng sao / trực / ngày kỵ theo lịch vạn niên phổ biến (các sách có chỗ khác nhau).
 const TZ = 7;
 const PI = Math.PI;
 const dr = PI / 180;
@@ -25,15 +26,53 @@ const SOLAR_TERMS = [
   "Xuân Phân", "Thanh Minh", "Cốc Vũ", "Lập Hạ", "Tiểu Mãn", "Mang Chủng", "Hạ Chí", "Tiểu Thử", "Đại Thử", "Lập Thu", "Xử Thử", "Bạch Lộ",
   "Thu Phân", "Hàn Lộ", "Sương Giáng", "Lập Đông", "Tiểu Tuyết", "Đại Tuyết", "Đông Chí", "Tiểu Hàn", "Đại Hàn", "Lập Xuân", "Vũ Thủy", "Kinh Trập",
 ];
+// 12 trực, khởi Kiến ở ngày có chi trùng chi tháng tiết khí (tháng Dần bắt đầu từ Lập Xuân)
+const TRUC = [
+  ["Kiến", "Good for travel and starting work; avoid groundbreaking."],
+  ["Trừ", "Good for cleaning and medical care; avoid weddings and moving."],
+  ["Mãn", "Good for worship and trade; avoid lawsuits and taking office."],
+  ["Bình", "Good for repairs, roads and painting."],
+  ["Định", "Good for weddings, contracts and hiring; avoid lawsuits and travel."],
+  ["Chấp", "Good for building and hiring; avoid moving, travel and opening a shop."],
+  ["Phá", "Good for demolition and medical care; avoid most important work."],
+  ["Nguy", "Bad for most work, especially climbing and boating."],
+  ["Thành", "Good for most things: weddings, opening, moving house."],
+  ["Thu", "Good for collecting debts, harvesting and storing; avoid funerals and travel."],
+  ["Khai", "Good for opening, starting work and weddings; avoid burials."],
+  ["Bế", "Good for building dams and closing holes; avoid most other work."],
+];
+// Nhị thập bát tú xoay vòng theo ngày; sao tốt theo lịch vạn niên phổ biến
+const MANSIONS = [
+  "Giác Mộc Giao", "Cang Kim Long", "Đê Thổ Lạc", "Phòng Nhật Thố", "Tâm Nguyệt Hồ", "Vĩ Hỏa Hổ", "Cơ Thủy Báo",
+  "Đẩu Mộc Giải", "Ngưu Kim Ngưu", "Nữ Thổ Bức", "Hư Nhật Thử", "Nguy Nguyệt Yến", "Thất Hỏa Trư", "Bích Thủy Du",
+  "Khuê Mộc Lang", "Lâu Kim Cẩu", "Vị Thổ Trĩ", "Mão Nhật Kê", "Tất Nguyệt Ô", "Chủy Hỏa Hầu", "Sâm Thủy Viên",
+  "Tỉnh Mộc Hãn", "Quỷ Kim Dương", "Liễu Thổ Chương", "Tinh Nhật Mã", "Trương Nguyệt Lộc", "Dực Hỏa Xà", "Chẩn Thủy Dẫn",
+];
+const GOOD_MANSIONS = [0, 3, 5, 6, 7, 12, 13, 15, 16, 18, 20, 21, 25, 27];
+// Hướng xuất hành theo can ngày (Giáp..Quý); Hắc thần theo vòng 60 ngày, bắt đầu Kỷ Dậu ở Đông Bắc, 16 ngày ở trên trời
+const HY_THAN = ["Northeast", "Northwest", "Southwest", "South", "Southeast", "Northeast", "Northwest", "Southwest", "South", "Southeast"];
+const TAI_THAN = ["Southeast", "Southeast", "East", "East", "North", "South", "Southwest", "Southwest", "West", "Northwest"];
+const HAC_THAN = [[6, "Northeast"], [5, "East"], [6, "Southeast"], [5, "South"], [6, "Southwest"], [5, "West"], [6, "Northwest"], [5, "North"]];
+// Ngày kỵ: Tam nương, Nguyệt kỵ theo ngày âm; Dương công kỵ theo ngày + tháng âm; Sát chủ theo chi ngày trong tháng âm
+const TAM_NUONG = [3, 7, 13, 18, 22, 27];
+const NGUYET_KY = [5, 14, 23];
+const DUONG_CONG = { 1: [13], 2: [11], 3: [9], 4: [7], 5: [5], 6: [3], 7: [8, 29], 8: [27], 9: [25], 10: [23], 11: [21], 12: [19] };
+const SAT_CHU = [0, 0, 1, 1, 10, 4, 4, 1, 4, 1, 4, 7, 4]; // chỉ số theo tháng âm 1..12
 // Ngày lễ: dương lịch [ngày, tháng] hoặc âm lịch (lunar)
 const HOLIDAYS = [
   { name: "New Year's Day", d: 1, m: 1 },
   { name: "Lunar New Year (Tết)", d: 1, m: 1, lunar: true },
+  { name: "Lantern Festival (Rằm tháng Giêng)", d: 15, m: 1, lunar: true },
+  { name: "Cold Food Festival (Hàn thực)", d: 3, m: 3, lunar: true },
   { name: "Hung Kings' Festival", d: 10, m: 3, lunar: true },
   { name: "Reunification Day", d: 30, m: 4 },
   { name: "Labour Day", d: 1, m: 5 },
+  { name: "Buddha's Birthday (Phật đản)", d: 15, m: 4, lunar: true },
+  { name: "Double Fifth Festival (Đoan ngọ)", d: 5, m: 5, lunar: true },
+  { name: "Vu Lan", d: 15, m: 7, lunar: true },
   { name: "Mid-Autumn Festival", d: 15, m: 8, lunar: true },
   { name: "National Day", d: 2, m: 9 },
+  { name: "Kitchen Gods Day (ông Táo)", d: 23, m: 12, lunar: true },
 ];
 
 function jdFromDate(dd, mm, yy) {
@@ -88,6 +127,8 @@ function sunLongitude(jdn) {
 
 const newMoonDay = (k) => INT(newMoon(k) + 0.5 + TZ / 24);
 const sunSlot = (jd) => INT((sunLongitude(jd - 0.5 - TZ / 24) / PI) * 6);
+// Tiết khí của ngày (0 = Xuân Phân): xét lúc hết ngày, nên ngày giao tiết mang tên tiết mới
+const termAt = (jd) => INT(sunLongitude(jd + 0.5 - TZ / 24) / dr / 15) % 24;
 
 function lunarMonth11(yy) {
   const k = INT((jdFromDate(31, 12, yy) - 2415021) / 29.530588853);
@@ -167,63 +208,149 @@ const star = (baseChi, chi) => {
   return { star: STARS[pos], good: GOOD_STARS.includes(pos) };
 };
 const pad = (n) => String(n).padStart(2, "0");
-
-function upcomingHolidays(jdToday, yy, daysAhead = 120) {
+// Tuổi xung ngày: chi xung với chi ngày và nạp âm khắc / bị khắc nạp âm ngày (Mộc khắc Thổ khắc Thủy khắc Hỏa khắc Kim khắc Mộc)
+const KHAC = ["Mộc", "Thổ", "Thủy", "Hỏa", "Kim"];
+const element = (can, chi) => KHAC.indexOf(napAm(can, chi).split(" ").pop());
+function clashAges(canDay, chiDay) {
+  const e = element(canDay, chiDay);
   const out = [];
-  for (const y of [yy - 1, yy, yy + 1]) {
-    for (const h of HOLIDAYS) {
-      const jd = h.lunar ? lunarToJd(h.d, h.m, y) : jdFromDate(h.d, h.m, y);
-      const left = jd - jdToday;
-      if (left < 0 || left > daysAhead) continue;
-      const [d, m] = jdToDate(jd);
-      out.push({ name: h.name, date: `${pad(d)}/${pad(m)}`, daysLeft: left });
-    }
+  for (let i = 0; i < 10; i += 2) {
+    const f = element(canDay + i, chiDay + 6);
+    if (mod(f - e, 5) === 1 || mod(e - f, 5) === 1) out.push(canChi(canDay + i, chiDay + 6));
   }
-  return out.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 5);
+  return out;
 }
 
-// Thông tin âm lịch của ngày giờ hiện tại trên máy
-function today(now = new Date()) {
-  const dd = now.getDate();
-  const mm = now.getMonth() + 1;
-  const yy = now.getFullYear();
-  const jd = jdFromDate(dd, mm, yy);
+const fmtDate = (jd) => {
+  const [d, m] = jdToDate(jd);
+  return `${pad(d)}/${pad(m)}`;
+};
+
+// Ngày lễ trong 120 ngày tới, thêm mùng 1 và rằm gần nhất (trừ khi trùng một ngày lễ)
+function upcomingHolidays(jdToday, yy, l, daysAhead = 120) {
+  const out = [];
+  const add = (name, jd) => {
+    const left = jd - jdToday;
+    if (left >= 0 && left <= daysAhead && !out.some((h) => h.jd === jd)) out.push({ name, jd, date: fmtDate(jd), daysLeft: left });
+  };
+  for (const y of [yy - 1, yy, yy + 1]) for (const h of HOLIDAYS) add(h.name, h.lunar ? lunarToJd(h.d, h.m, y) : jdFromDate(h.d, h.m, y));
+  const nextStart = l.monthStart + l.monthDays;
+  add("Mùng 1 (lunar month starts)", l.day === 1 ? jdToday : nextStart);
+  add("Rằm (full moon day)", l.day <= 15 ? l.monthStart + 14 : nextStart + 14);
+  return out.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 6).map(({ jd, ...h }) => h);
+}
+
+function lunarOf(dd, mm, yy) {
   const l = solarToLunar(dd, mm, yy);
+  const nextStart = newMoonDay(INT((l.monthStart - 2415021.076998695) / 29.530588853 + 0.5) + 1);
+  return { ...l, monthDays: nextStart - l.monthStart };
+}
+
+// Ngày kỵ của ngày âm (day, month) có chi ngày chiDay
+function badDays(l, chiDay) {
+  const out = [];
+  if (TAM_NUONG.includes(l.day)) out.push("Tam nương");
+  if (NGUYET_KY.includes(l.day)) out.push("Nguyệt kỵ");
+  if (DUONG_CONG[l.month].includes(l.day)) out.push("Dương công kỵ");
+  if (mod(chiDay, 12) === SAT_CHU[l.month]) out.push("Sát chủ");
+  return out;
+}
+
+function hacThan(jd) {
+  let off = mod(jd + 49 - 45, 60); // vị trí trong vòng 60 ngày tính từ Kỷ Dậu
+  for (const [days, dir] of HAC_THAN) {
+    if (off < days) return dir;
+    off -= days;
+  }
+  return "In the sky (no direction to avoid)";
+}
+
+// Thông tin âm lịch của một ngày dương (dd/mm/yy); now cho giờ can chi khi là hôm nay
+function info(dd, mm, yy, now = new Date()) {
+  const jd = jdFromDate(dd, mm, yy);
+  const jdNow = jdFromDate(now.getDate(), now.getMonth() + 1, now.getFullYear());
+  const isToday = jd === jdNow;
+  const l = lunarOf(dd, mm, yy);
   const canDay = jd + 9;
   const chiDay = jd + 1;
   const canMonth = l.year * 12 + l.month + 3;
   const chiMonth = l.month + 1;
   const canYear = l.year + 6;
   const chiYear = l.year + 8;
-  const chiHour = INT(((now.getHours() + 1) % 24) / 2);
+  const chiHour = isToday ? INT(((now.getHours() + 1) % 24) / 2) : -1;
   const day = star(chiMonth, chiDay);
-  const nextStart = newMoonDay(INT((l.monthStart - 2415021.076998695) / 29.530588853 + 0.5) + 1);
+  const term = termAt(jd);
+  let next = 1;
+  while (next < 20 && termAt(jd + next) === term) next++;
+  const truc = TRUC[mod(chiDay - (INT(mod(term - 21, 24) / 2) + 2), 12)];
+  const mansion = mod(jd + 11, 28);
   const hours = CHI.map((name, i) => {
     const from = (i * 2 + 23) % 24;
     return { chi: name, range: `${pad(from)}:00–${pad((from + 1) % 24)}:59`, canChi: canChi(canDay * 2 + i, i), ...star(chiDay, i), now: i === chiHour };
   });
   return {
-    weekday: WEEKDAYS[now.getDay()],
+    today: isToday,
+    date: `${yy}-${pad(mm)}-${pad(dd)}`,
+    weekday: WEEKDAYS[mod(jd + 1, 7)],
     solar: `${pad(dd)}/${pad(mm)}/${yy}`,
     day: l.day,
     month: l.month,
     year: l.year,
     leap: l.leap,
-    monthDays: nextStart - l.monthStart,
-    hourCanChi: canChi(canDay * 2 + chiHour, chiHour),
+    monthDays: l.monthDays,
+    hourCanChi: isToday ? canChi(canDay * 2 + chiHour, chiHour) : "",
     dayCanChi: canChi(canDay, chiDay),
     monthCanChi: canChi(canMonth, chiMonth),
     yearCanChi: canChi(canYear, chiYear),
     dayNapAm: napAm(canDay, chiDay),
     monthNapAm: napAm(canMonth, chiMonth),
     yearNapAm: napAm(canYear, chiYear),
-    solarTerm: SOLAR_TERMS[INT((sunLongitude(jd - 0.5 - TZ / 24) / dr) / 15) % 24],
+    solarTerm: SOLAR_TERMS[term],
+    nextTerm: { name: SOLAR_TERMS[termAt(jd + next)], date: fmtDate(jd + next), daysLeft: next },
     dayStar: day.star,
     auspicious: day.good,
+    truc: truc[0],
+    trucNote: truc[1],
+    mansion: MANSIONS[mansion],
+    mansionGood: GOOD_MANSIONS.includes(mansion),
     clash: CHI[mod(chiDay + 6, 12)],
+    clashAges: clashAges(canDay, chiDay),
+    badDays: badDays(l, chiDay),
+    hyThan: HY_THAN[mod(canDay, 10)],
+    taiThan: TAI_THAN[mod(canDay, 10)],
+    hacThan: hacThan(jd),
     hours,
-    holidays: upcomingHolidays(jd, yy),
+    holidays: upcomingHolidays(jdNow, now.getFullYear(), isToday ? l : lunarOf(now.getDate(), now.getMonth() + 1, now.getFullYear())),
   };
 }
 
-module.exports = { today, solarToLunar };
+// Thông tin âm lịch của ngày giờ hiện tại trên máy
+const today = (now = new Date()) => info(now.getDate(), now.getMonth() + 1, now.getFullYear(), now);
+
+// Lưới tháng dương: ngày âm, hoàng đạo, ngày lễ của từng ngày; firstWeekday 0 = Chủ nhật
+function month(yy, mm, now = new Date()) {
+  const first = jdFromDate(1, mm, yy);
+  const len = jdFromDate(1, mm === 12 ? 1 : mm + 1, mm === 12 ? yy + 1 : yy) - first;
+  const jdNow = jdFromDate(now.getDate(), now.getMonth() + 1, now.getFullYear());
+  const days = [];
+  for (let d = 1; d <= len; d++) {
+    const jd = first + d - 1;
+    const l = solarToLunar(d, mm, yy);
+    const holiday = HOLIDAYS.find((h) => (h.lunar ? !l.leap && h.d === l.day && h.m === l.month : h.d === d && h.m === mm));
+    const term = termAt(jd);
+    days.push({
+      d,
+      lunarDay: l.day,
+      lunarMonth: l.month,
+      leap: l.leap,
+      canChi: canChi(jd + 9, jd + 1),
+      good: star(l.month + 1, jd + 1).good,
+      holiday: holiday?.name || "",
+      term: termAt(jd - 1) !== term ? SOLAR_TERMS[term] : "",
+      today: jd === jdNow,
+    });
+  }
+  return { year: yy, month: mm, firstWeekday: mod(first + 1, 7), days };
+}
+
+module.exports = { today, info, month, solarToLunar };

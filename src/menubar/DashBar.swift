@@ -134,7 +134,15 @@ struct Holiday: Decodable, Identifiable {
   var id: String { name + date }
 }
 
+struct NextTerm: Decodable {
+  let name: String
+  let date: String
+  let daysLeft: Int
+}
+
 struct Lunar: Decodable {
+  let today: Bool
+  let date: String
   let weekday: String
   let solar: String
   let day: Int
@@ -150,11 +158,42 @@ struct Lunar: Decodable {
   let monthNapAm: String
   let yearNapAm: String
   let solarTerm: String
+  let nextTerm: NextTerm
   let dayStar: String
   let auspicious: Bool
+  let truc: String
+  let trucNote: String
+  let mansion: String
+  let mansionGood: Bool
   let clash: String
+  let clashAges: [String]
+  let badDays: [String]
+  let hyThan: String
+  let taiThan: String
+  let hacThan: String
   let hours: [LunarHour]
   let holidays: [Holiday]
+}
+
+// Một ô của lưới tháng dương
+struct LunarCell: Decodable, Identifiable {
+  let d: Int
+  let lunarDay: Int
+  let lunarMonth: Int
+  let leap: Bool
+  let canChi: String
+  let good: Bool
+  let holiday: String
+  let term: String
+  let today: Bool
+  var id: Int { d }
+}
+
+struct LunarMonth: Decodable {
+  let year: Int
+  let month: Int
+  let firstWeekday: Int
+  let days: [LunarCell]
 }
 
 // Bản tin từ server: đọc t trước rồi giải mã phần tương ứng
@@ -176,6 +215,7 @@ struct ModulesMsg: Decodable {
 }
 struct WeatherMsg: Decodable { let weather: WeatherState }
 struct LunarMsg: Decodable { let lunar: Lunar }
+struct LunarMonthMsg: Decodable { let month: LunarMonth }
 
 func send(_ obj: [String: Any]) {
   guard var d = try? JSONSerialization.data(withJSONObject: obj) else { return }
@@ -389,7 +429,9 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
   @Published var weatherMessage: String?
   @Published var city: String? // thành phố đang xem trong bảng (id)
   @Published var newCity = ""
-  @Published var lunar: Lunar?
+  @Published var lunar: Lunar? // hôm nay
+  @Published var lunarPick: Lunar? // ngày đang xem trong lưới tháng (nil = hôm nay)
+  @Published var lunarMonth: LunarMonth?
 
   var futures: Bool { state?.market != "spot" }
   func coin(_ s: String) -> Coin? { state?.coins.first { $0.symbol == s } }
@@ -457,6 +499,29 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
     weatherMessage = nil
     newCity = ""
     send(["cmd": "weatherAdd", "name": name])
+  }
+
+  // ---------- âm lịch ----------
+  func showMonth(_ year: Int, _ month: Int) {
+    send(["cmd": "lunarMonth", "year": year, "month": month])
+  }
+
+  func stepMonth(_ by: Int) {
+    guard let m = lunarMonth else { return }
+    let i = m.year * 12 + m.month - 1 + by
+    showMonth(i / 12, i % 12 + 1)
+  }
+
+  func pickDay(_ d: Int) {
+    guard let m = lunarMonth else { return }
+    send(["cmd": "lunarDay", "date": String(format: "%04d-%02d-%02d", m.year, m.month, d)])
+  }
+
+  // Về hôm nay: bỏ ngày đang xem và hiện lại tháng hiện tại
+  func lunarToday() {
+    lunarPick = nil
+    let c = Calendar.current.dateComponents([.year, .month], from: Date())
+    showMonth(c.year ?? 2000, c.month ?? 1)
   }
 }
 
@@ -820,7 +885,7 @@ struct LunarPanel: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      if let l = model.lunar {
+      if let l = model.lunarPick ?? model.lunar {
         content(l)
       } else {
         HStack(spacing: 6) {
@@ -844,19 +909,44 @@ struct LunarPanel: View {
       VStack(alignment: .trailing, spacing: 1) {
         Text(l.weekday).font(.system(size: 12, weight: .semibold))
         Text(l.solar).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+        if !l.today {
+          Button("Today") { model.lunarToday() }.buttonStyle(.link).font(.system(size: 11))
+        }
       }
     }
 
+    if let m = model.lunarMonth { MonthGrid(model: model, month: m, picked: l.date) }
+
+    // phần chi tiết cuộn trong khung cố định để bảng không cao quá màn hình laptop
+    ScrollView {
+      VStack(alignment: .leading, spacing: 8) { details(l) }.padding(.trailing, 10)
+    }
+    .frame(height: 400)
+  }
+
+  @ViewBuilder private func details(_ l: Lunar) -> some View {
     SectionHeader(title: "Can chi")
-    Row("Hour", l.hourCanChi)
+    if l.today { Row("Hour", l.hourCanChi) }
     Row("Day", "\(l.dayCanChi) · \(l.dayNapAm)")
     Row("Month", "\(l.monthCanChi) · \(l.monthNapAm)")
     Row("Year", "\(l.yearCanChi) · \(l.yearNapAm)")
 
     SectionHeader(title: "Day")
     Row("Solar term", l.solarTerm)
+    Row("Next term", "\(l.nextTerm.name) · \(l.nextTerm.date) · in \(l.nextTerm.daysLeft) d")
     Row("Day star", "\(l.dayStar) · \(l.auspicious ? "Hoàng đạo" : "Hắc đạo")", color: l.auspicious ? .green : .orange)
-    Row("Clashes with", "\(l.clash) age")
+    Row("Trực", l.truc).help(l.trucNote)
+    Text(l.trucNote).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    Row("Mansion", "\(l.mansion) · \(l.mansionGood ? "good" : "bad")", color: l.mansionGood ? .green : .orange)
+    Row("Clashes with", l.clashAges.isEmpty ? "\(l.clash) age" : l.clashAges.joined(separator: ", "))
+    if !l.badDays.isEmpty {
+      Row("Bad day", l.badDays.joined(separator: ", "), color: .red)
+    }
+
+    SectionHeader(title: "Travel directions")
+    Row("Hỷ thần (joy)", l.hyThan, color: .green)
+    Row("Tài thần (wealth)", l.taiThan, color: .green)
+    Row("Hắc thần (avoid)", l.hacThan, color: .orange)
 
     SectionHeader(title: "Hours")
     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
@@ -872,12 +962,57 @@ struct LunarPanel: View {
       }
     }
 
-    if !l.holidays.isEmpty {
+    if let today = model.lunar, !today.holidays.isEmpty {
       SectionHeader(title: "Upcoming")
-      ForEach(l.holidays) { h in
+      ForEach(today.holidays) { h in
         Row(h.name, h.daysLeft == 0 ? "\(h.date) · today" : "\(h.date) · in \(h.daysLeft) d", color: h.daysLeft == 0 ? .green : nil)
       }
     }
+  }
+}
+
+// Lịch tháng dương, mỗi ô kèm ngày âm (mùng 1 ghi cả tháng). Xanh: ngày hoàng đạo, đỏ: ngày lễ, nền: hôm nay, viền: ngày đang xem
+struct MonthGrid: View {
+  @ObservedObject var model: Model
+  let month: LunarMonth
+  let picked: String
+  static let names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+  var body: some View {
+    VStack(spacing: 4) {
+      HStack {
+        Button { model.stepMonth(-1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless)
+        Spacer()
+        Text("\(MonthGrid.names[month.month - 1]) \(String(month.year))").font(.system(size: 12, weight: .semibold))
+        Spacer()
+        Button { model.stepMonth(1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.borderless)
+      }
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+        ForEach(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], id: \.self) { w in
+          Text(w).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+        }
+        ForEach(0..<month.firstWeekday, id: \.self) { _ in Color.clear.frame(height: 30) }
+        ForEach(month.days) { c in cell(c) }
+      }
+    }
+  }
+
+  private func cell(_ c: LunarCell) -> some View {
+    let date = String(format: "%04d-%02d-%02d", month.year, month.month, c.d)
+    let tip = ["Lunar \(c.lunarDay)/\(c.lunarMonth)\(c.leap ? " (leap)" : "") · \(c.canChi) · \(c.good ? "Hoàng đạo" : "Hắc đạo")", c.holiday, c.term]
+    return Button { model.pickDay(c.d) } label: {
+      VStack(spacing: 0) {
+        Text("\(c.d)").font(.system(size: 12, weight: c.today ? .bold : .regular)).foregroundColor(c.holiday.isEmpty ? .primary : .red)
+        Text(c.lunarDay == 1 ? "1/\(c.lunarMonth)" : "\(c.lunarDay)").font(.system(size: 8.5)).foregroundColor(c.good ? .green : .secondary)
+      }
+      .monospacedDigit()
+      .frame(maxWidth: .infinity, minHeight: 30)
+      .background(RoundedRectangle(cornerRadius: 5).fill(c.today ? Color.accentColor.opacity(0.22) : Color.clear))
+      .overlay(RoundedRectangle(cornerRadius: 5).stroke(date == picked ? Color.accentColor : Color.clear, lineWidth: 1))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .help(tip.filter { !$0.isEmpty }.joined(separator: "\n"))
   }
 }
 
@@ -937,7 +1072,7 @@ struct RootView: View {
       if let o = m.order { model.order = o }
       if !m.modules.coin { model.state = nil }
       if !m.modules.weather { model.weather = nil; model.weatherMessage = nil }
-      if !m.modules.lunar { model.lunar = nil }
+      if !m.modules.lunar { model.lunar = nil; model.lunarPick = nil; model.lunarMonth = nil }
     case "weather":
       guard let w = try? dec.decode(WeatherMsg.self, from: data) else { return }
       model.weather = w.weather
@@ -945,6 +1080,15 @@ struct RootView: View {
     case "lunar":
       guard let l = try? dec.decode(LunarMsg.self, from: data) else { return }
       model.lunar = l.lunar
+      if model.lunarMonth == nil { model.lunarToday() }
+    case "lunarDay":
+      guard let l = try? dec.decode(LunarMsg.self, from: data) else { return }
+      model.lunarPick = l.lunar.today ? nil : l.lunar
+      return
+    case "lunarMonth":
+      guard let m = try? dec.decode(LunarMonthMsg.self, from: data) else { return }
+      model.lunarMonth = m.month
+      return
     case "state":
       guard let st = try? dec.decode(AppState.self, from: data) else { return }
       model.state = st
@@ -1025,7 +1169,7 @@ struct RootView: View {
     guard let l = model.lunar, let b = items["lunar"]?.button else { return }
     b.image = barSymbol(moonSymbol(l.day), "Lunar date")
     b.title = " \(l.day)/\(l.month)"
-    b.toolTip = "Lunar \(l.day)/\(l.month)\(l.leap ? " (leap)" : "") · \(l.dayCanChi) day, \(l.yearCanChi) year"
+    b.toolTip = "\(l.weekday) \(l.solar)\nLunar \(l.day)/\(l.month)\(l.leap ? " (leap)" : "") · \(l.dayCanChi) day, \(l.yearCanChi) year"
   }
 
   func renderCoins() {
@@ -1063,6 +1207,7 @@ struct RootView: View {
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     popover.contentViewController?.view.window?.makeKey()
     timer?.invalidate()
+    if model.mode == "lunar" { model.lunarToday() } // mở bảng âm lịch luôn về hôm nay
     guard model.mode == "coin" else { return }
     model.requestDetail()
     let every = max(5, model.state?.refreshSec ?? 15)

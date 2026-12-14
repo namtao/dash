@@ -1,6 +1,6 @@
 // Menu bar macOS: giá coin, thời tiết, âm lịch. Dash dịch src/menubar/DashBar.swift bằng swiftc (Xcode Command Line Tools)
 // vào .cache/menubar rồi chạy nó như process con: server lấy dữ liệu và gửi xuống stdin từng dòng JSON, app gửi lệnh
-// (xem chi tiết coin, đổi cấu hình coin / thành phố, làm mới) lên stdout. stdin đóng (Dash tắt, kể cả bị kill) thì app tự thoát.
+// (xem chi tiết coin, đổi cấu hình coin / thành phố, xem tháng / ngày âm lịch, làm mới) lên stdout. stdin đóng (Dash tắt, kể cả bị kill) thì app tự thoát.
 // Mỗi phần bật / tắt riêng trong Settings (workspace.coinMenuBar / weatherMenuBar / lunarMenuBar); tắt hết thì app thoát.
 // DASH_NO_MENUBAR=1 tắt hẳn (server test chạy song song với bản chính).
 const fs = require("fs");
@@ -109,6 +109,14 @@ async function handle(line) {
     } else if (m.cmd === "weatherAdd") {
       await weather.addCity(m.name);
       await tick("weather");
+    } else if (m.cmd === "lunarMonth") {
+      const year = Math.trunc(Number(m.year));
+      const month = Math.trunc(Number(m.month));
+      if (year >= 1900 && year <= 2199 && month >= 1 && month <= 12) send({ t: "lunarMonth", month: lunar.month(year, month) });
+    } else if (m.cmd === "lunarDay") {
+      const [y, mo, d] = String(m.date || "").split("-").map(Number);
+      const at = new Date(y, mo - 1, d);
+      if (y >= 1900 && y <= 2199 && at.getDate() === d && at.getMonth() === mo - 1) send({ t: "lunarDay", lunar: lunar.info(d, mo, y) });
     } else if (m.cmd === "refresh") {
       await tick(MODULES[m.module] ? m.module : "coin", true);
     }
