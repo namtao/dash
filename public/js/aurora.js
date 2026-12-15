@@ -13,12 +13,12 @@
     dark: {
       base: [23, 26, 44],
       colors: [[110, 231, 183], [194, 24, 91], [93, 255, 138], [180, 140, 255], [255, 111, 181], [217, 249, 157]],
-      strength: 0.42,
+      strength: 0.34,
     },
     light: {
       base: [244, 243, 249],
       colors: [[16, 185, 129], [219, 39, 119], [34, 197, 94], [139, 92, 246], [236, 72, 153], [163, 230, 53]],
-      strength: 0.2,
+      strength: 0.16,
     },
   };
 
@@ -32,20 +32,20 @@
     " vec2 a=mod(i,289.),b=mod(i+vec2(1.,0.),289.),c=mod(i+vec2(0.,1.),289.),d=mod(i+vec2(1.,1.),289.);",
     " return mix(mix(h(a),h(b),f.x),mix(h(c),h(d),f.x),f.y);}",
     "float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);",
-    " for(int i=0;i<5;i++){v+=a*n(p);p=m*p;a*=.5;}return v;}",
+    " for(int i=0;i<3;i++){v+=a*n(p);p=m*p;a*=.5;}return v;}",
     "void main(){",
-    " vec2 p=gl_FragCoord.xy/uRes.y*1.6;float t=uT;",
-    // ba lớp nhiễu lồng nhau làm màu cuộn và chảy như sơn
+    " vec2 uv=gl_FragCoord.xy/uRes;vec2 p=gl_FragCoord.xy/uRes.y*vec2(.75,.5);float t=uT;",
+    // ba lớp nhiễu lồng nhau, uốn nhẹ: mảng màu to, mềm, trôi rất chậm như dải cực quang
     " vec2 q=vec2(fbm(p+vec2(0.,.03*t)),fbm(p+vec2(5.2,1.3)-.025*t));",
-    " vec2 r=vec2(fbm(p+3.5*q+vec2(1.7,9.2)+.05*t),fbm(p+3.5*q+vec2(8.3,2.8)-.04*t));",
-    " float f=fbm(p+3.*r);",
+    " vec2 r=vec2(fbm(p+1.8*q+vec2(1.7,9.2)+.05*t),fbm(p+1.8*q+vec2(8.3,2.8)-.04*t));",
+    " float f=fbm(p+1.4*r);",
     // chọn màu theo dòng chảy: mỗi vùng mang một màu, màu trôi dần sang vùng khác
-    " float hue=fract(f*1.3+q.x*.7+r.y*.4+.008*t);",
+    " float hue=fract(f*1.3+q.x*.7+r.y*.4+.003*t);",
     " vec3 col=vec3(0.);float ws=0.;",
-    " for(int k=0;k<6;k++){float d=abs(hue-float(k)/6.);d=min(d,1.-d);float w=exp(-d*d*90.);col+=uC[k]*w;ws+=w;}",
-    " col/=ws;",
-    // độ đậm: chỗ đặc chỗ loãng như vệt sơn
-    " float a=uS*smoothstep(.25,.85,f*.6+length(r)*.55);",
+    " for(int k=0;k<6;k++){float d=abs(hue-float(k)/6.);d=min(d,1.-d);float w=exp(-d*d*28.);col+=uC[k]*w;ws+=w;}",
+    " col/=ws;col=mix(col,vec3(dot(col,vec3(.3,.59,.11))),.22);",
+    // độ đậm: chỗ đặc chỗ loãng, nhạt dần về phía dưới như trời đêm
+    " float a=uS*smoothstep(.15,1.,f*.6+length(r)*.5)*(.6+.4*uv.y);",
     " if(uGlass>.5){gl_FragColor=vec4(col*a,a);}else{gl_FragColor=vec4(mix(uBase,col,a),1.);}",
     "}",
   ].join("\n");
@@ -117,7 +117,7 @@
     const dt = last ? Math.min(now - last, 100) : 0;
     last = now;
     if (document.hidden) return;
-    t += (dt / 1000) * (4 / slow);
+    t += (dt / 1000) / slow;
     if (t > 1e5) t = 0; // ~7 giờ thì quay về, tránh số quá lớn trong shader
     draw();
   }
