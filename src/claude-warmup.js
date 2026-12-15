@@ -45,7 +45,10 @@ function record(run) {
 // Gửi prompt warmup. Trả { at, ok, output, resetsAt }
 function warmup(reason = "manual") {
   state.running ||= new Promise((resolve) => {
-    const args = ["-p", PROMPT, "--model", "haiku", "--tools", "", "--no-session-persistence"];
+    // bỏ hết ngữ cảnh: system prompt tối thiểu, không skills, MCP, settings/hooks/rules của user (~600 thay vì ~13k token).
+    // Không dùng --bare: nó bỏ qua OAuth/keychain nên tài khoản gói không đăng nhập được.
+    const args = ["-p", PROMPT, "--model", "haiku", "--tools", "", "--no-session-persistence", "--system-prompt", "Reply briefly.",
+      "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "", "--effort", "low"];
     const child = execFile(binary(), args, { cwd: os.tmpdir(), timeout: 120000, env: { ...process.env, CI: "1" } }, async (err, stdout, stderr) => {
       const output = `${stdout}${stderr}`.trim().slice(-400);
       const u = await usage(true).catch((e) => ({ error: e.message }));
