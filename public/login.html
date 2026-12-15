@@ -89,6 +89,7 @@
           const m = localStorage.getItem("dash:backdropMotion") || "normal";
           if (m === "off") h.classList.add("aurora-still");
           else h.style.setProperty("--aurora-t", String({ slow: 2, fast: 0.5 }[m] || 1));
+          h.style.setProperty("--aurora-i", localStorage.getItem("dash:backdropIntensity") || "50");
         }
       } catch {}
     </script>

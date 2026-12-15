@@ -42,7 +42,7 @@
     // chọn màu theo dòng chảy: mỗi vùng mang một màu, màu trôi dần sang vùng khác
     " float hue=fract(f*1.3+q.x*.7+r.y*.4+.003*t);",
     " vec3 col=vec3(0.);float ws=0.;",
-    " for(int k=0;k<6;k++){float d=abs(hue-float(k)/6.);d=min(d,1.-d);float w=exp(-d*d*90.);col+=uC[k]*w;ws+=w;}",
+    " for(int k=0;k<6;k++){float d=abs(hue-float(k)/6.);d=min(d,1.-d);float w=exp(-d*d*50.);col+=uC[k]*w;ws+=w;}",
     " col/=ws;",
     // độ đậm: chỗ đặc chỗ loãng như vệt sơn
     " float a=uS*smoothstep(.25,.85,f*.6+length(r)*.55);",
@@ -88,7 +88,10 @@
     const pal = PALETTES[root.dataset.theme === "dark" ? "dark" : "light"];
     gl.uniform3fv(loc.uBase, pal.base.map((v) => v / 255));
     gl.uniform3fv(loc.uC, new Float32Array(pal.colors.flat().map((v) => v / 255)));
-    gl.uniform1f(loc.uS, pal.strength);
+    // --aurora-i: 0 đến 100 (Settings → Background intensity); 50 là mức giữa bản đậm và bản nhạt
+    const i = parseFloat(getComputedStyle(root).getPropertyValue("--aurora-i"));
+    const k = (Number.isFinite(i) ? Math.min(100, Math.max(0, i)) : 50) / 50 * 0.75;
+    gl.uniform1f(loc.uS, Math.min(0.9, pal.strength * k));
     gl.uniform1f(loc.uGlass, root.classList.contains("glass") ? 1 : 0);
   }
 

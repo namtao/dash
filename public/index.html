@@ -19,6 +19,7 @@
         const am = localStorage.getItem("dash:backdropMotion") || "normal";
         if (am === "off") document.documentElement.classList.add("aurora-still");
         else document.documentElement.style.setProperty("--aurora-t", { slow: 2, fast: 0.5 }[am] || 1);
+        document.documentElement.style.setProperty("--aurora-i", localStorage.getItem("dash:backdropIntensity") || "50");
         if (localStorage.getItem("dash:glass") === "1") {
           const h = document.documentElement, bg = localStorage.getItem("dash:bg"), th = localStorage.getItem("dash:bgThumb");
           h.classList.add("glass");

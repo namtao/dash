@@ -261,6 +261,9 @@ async function applyAppearance() {
   localStorage.setItem("dash:backdropMotion", motion);
   root.classList.toggle("aurora-still", motion === "off");
   root.style.setProperty("--aurora-t", String({ slow: 2, fast: 0.5 }[motion] || 1));
+  const intensity = ws.backdropIntensity ?? 50;
+  localStorage.setItem("dash:backdropIntensity", String(intensity));
+  root.style.setProperty("--aurora-i", String(intensity));
   if (glass && url) root.style.setProperty("--bg-image", `url(${JSON.stringify(url)})`);
   else root.style.removeProperty("--bg-image");
   if (!glass || localStorage.getItem("dash:bgThumbSrc") !== url) root.style.removeProperty("--bg-thumb");

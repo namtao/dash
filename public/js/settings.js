@@ -9,6 +9,7 @@
       ["backgroundOpacity", "Background strength (%)", "number", "How visible the image is over the workspace, 3 to 60. Around 10 to 20 keeps text easy to read."],
       ["themeAuto", "Auto dark / light theme", "bool", "Use the light theme on a bright background and the dark theme on a dark one. Without a background, or with an image from another site, follow the system setting. Pressing the theme button turns this off."],
       ["backdrop", "Background effect", ["aurora", "none"], "aurora: soft colour glows that drift behind the workspace. none: a plain background. Not shown behind Liquid glass with a background image."],
+      ["backdropIntensity", "Background intensity", "range", "How strong the aurora colours are, 0 to 100. Drag to see it change. Default 50."],
       ["backdropMotion", "Background motion", ["normal", "slow", "fast", "off"], "How fast the aurora drifts. off keeps it still. It also stays still when the system asks for reduced motion (macOS: System Settings → Accessibility → Display → Reduce motion)."],
       ["glass", "Liquid glass", "bool", "Frosted, see-through panels floating over the background image, or over a soft color gradient when there is no image. The image shows at full strength behind the glass."],
     ]],
@@ -70,6 +71,7 @@
                 if (type === "bool") input = `<label class="switch"><input type="checkbox" data-key="${key}" ${v ? "checked" : ""}/><span></span></label>`;
                 else if (Array.isArray(type)) input = `<select data-key="${key}">${type.map((o) => `<option value="${esc(o)}" ${v === o ? "selected" : ""}>${esc(o || "(default)")}</option>`).join("")}</select>`;
                 else if (type === "image") input = `<input data-key="${key}" type="text" class="mono" value="${esc(v ?? "")}" placeholder="none" /> <button class="btn" data-bg="pick">Choose image…</button>${v ? ` <button class="btn ghost" data-bg="clear">Remove</button>` : ""}`;
+                else if (type === "range") input = `<input data-key="${key}" type="range" min="0" max="100" step="5" value="${esc(v ?? 50)}" /> <output>${esc(v ?? 50)}</output>`;
                 else input = `<input data-key="${key}" type="${type}" ${step ? `step="${step}"` : ""} class="${type === "text" ? "mono" : ""}" value="${esc(v ?? "")}" />`;
                 return `<div class="setting" data-search="${esc(`${label} ${help || ""} ${key}`.toLowerCase())}"><div class="setting-label"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div><div class="setting-input">${input}</div></div>`;
               })
@@ -281,11 +283,11 @@
     host.addEventListener("change", async (e) => {
       const el = e.target.closest("[data-key]");
       if (!el) return;
-      const value = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+      const value = el.type === "checkbox" ? el.checked : el.type === "number" || el.type === "range" ? Number(el.value) : el.value;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
         if (await guarded(() => api("PUT", "/api/workspace", { [el.dataset.key]: value }))) {
-          if (["background", "backgroundOpacity", "themeAuto", "glass", "backdrop", "backdropMotion"].includes(el.dataset.key)) return appearanceSaved("Setting saved", el.dataset.key === "background");
+          if (["background", "backgroundOpacity", "themeAuto", "glass", "backdrop", "backdropMotion", "backdropIntensity"].includes(el.dataset.key)) return appearanceSaved("Setting saved", el.dataset.key === "background");
           await W.reloadConfig();
           if (el.dataset.key.startsWith("claudeWarmup")) paintWarmup();
           toast("Setting saved", "ok", 1200);
@@ -293,6 +295,12 @@
       }, 150);
     });
     host.addEventListener("input", (e) => {
+      // kéo thanh độ đậm: đổi màu nền ngay, lưu khi thả tay (sự kiện change)
+      if (e.target.dataset.key === "backdropIntensity") {
+        document.documentElement.style.setProperty("--aurora-i", e.target.value);
+        const out = e.target.nextElementSibling;
+        if (out) out.textContent = e.target.value;
+      }
       if (e.target.classList.contains("kb-filter")) paintKeys(e.target.value);
       if (e.target.classList.contains("settings-filter")) {
         const q = e.target.value.toLowerCase();

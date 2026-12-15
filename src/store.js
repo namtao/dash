@@ -61,6 +61,7 @@ const DEFAULT_WORKSPACE = {
   // Hiệu ứng nền phía sau workbench: "aurora" = các vệt màu trôi chậm, "none" = nền phẳng
   backdrop: "aurora",
   backdropMotion: "normal", // tốc độ trôi của nền aurora: off | slow | normal | fast
+  backdropIntensity: 50, // độ đậm màu nền aurora, 0 đến 100
   // Menu bar macOS (menubar.js): giá coin, thời tiết, âm lịch, lịch thể thao; tắt hết thì app menu bar thoát ngay
   coinMenuBar: true,
   weatherMenuBar: false,
@@ -205,6 +206,7 @@ function normalizeWorkspace(raw = {}) {
   out.sqlRowLimit = Math.min(100000, Math.max(10, Math.round(out.sqlRowLimit)));
   out.autoSaveDelay = Math.min(60000, Math.max(200, Math.round(out.autoSaveDelay)));
   out.backgroundOpacity = Math.min(60, Math.max(3, Math.round(out.backgroundOpacity)));
+  out.backdropIntensity = Math.min(100, Math.max(0, Math.round(out.backdropIntensity)));
   out.claudeWarmupResets = [...out.claudeWarmupResets.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)].map((m) => `${m[1].padStart(2, "0")}:${m[2]}`).join(", ");
   try {
     if (out.claudeWarmupTz) new Intl.DateTimeFormat("en", { timeZone: out.claudeWarmupTz });
