@@ -629,7 +629,7 @@ function guard(req) {
 }
 
 // Mở từ xa mà chưa đăng nhập: chỉ được vào trang đăng nhập; trang khác chuyển về /login.html, API trả 401.
-const PUBLIC_PATHS = new Set(["/login.html", "/icon.svg", "/manifest.webmanifest", "/api/auth/state", "/api/auth/login"]);
+const PUBLIC_PATHS = new Set(["/login.html", "/js/aurora.js", "/icon.svg", "/manifest.webmanifest", "/api/auth/state", "/api/auth/login"]);
 function authorize(req, res, url) {
   req.who = auth.identify(req);
   if (req.who || PUBLIC_PATHS.has(url.pathname)) return true;

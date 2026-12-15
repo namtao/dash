@@ -40,6 +40,11 @@
         background: var(--thumb, linear-gradient(transparent, transparent)) center / cover no-repeat, var(--wall);
         filter: blur(var(--wall-blur, 0px));
       }
+      /* nền sơn loang: canvas do /js/aurora.js vẽ; chạy được thì ẩn nền tĩnh --wall */
+      #aurora { display: none; }
+      html.aurora #aurora { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+      #aurora canvas.aurora-paint { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      html.aurora-paint body::before { display: none; }
       .clock { position: fixed; top: max(7vh, 24px); left: 0; right: 0; text-align: center; pointer-events: none; }
       .clock .d { font-size: 19px; font-weight: 600; opacity: 0.92; }
       .clock .t { font-size: clamp(84px, 15vw, 150px); font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; opacity: 0.9; }
@@ -70,17 +75,26 @@
     <script>
       try {
         const h = document.documentElement;
-        if (JSON.parse(localStorage.getItem("dash:theme") || '"dark"') !== "dark") h.classList.add("light");
+        const dark = JSON.parse(localStorage.getItem("dash:theme") || '"dark"') === "dark";
+        if (!dark) h.classList.add("light");
+        h.dataset.theme = dark ? "dark" : "light";
         // ảnh nền người dùng đã chọn (bản thu nhỏ lưu trong trình duyệt), làm mờ như màn khoá macOS
         const th = localStorage.getItem("dash:bgThumb");
         if (th && th.startsWith("data:image/")) {
           h.style.setProperty("--thumb", `url(${JSON.stringify(th)})`);
           h.style.setProperty("--wall-blur", "28px");
+        } else if ((localStorage.getItem("dash:backdrop") || "aurora") === "aurora") {
+          // nền sơn loang cực quang giống trong app (public/js/aurora.js), cùng tốc độ đã chọn ở Settings
+          h.classList.add("aurora");
+          const m = localStorage.getItem("dash:backdropMotion") || "normal";
+          if (m === "off") h.classList.add("aurora-still");
+          else h.style.setProperty("--aurora-t", String({ slow: 2, fast: 0.5 }[m] || 1));
         }
       } catch {}
     </script>
   </head>
   <body>
+    <div id="aurora" aria-hidden="true"></div>
     <div class="clock" aria-hidden="true"><div class="d" id="date"></div><div class="t" id="time"></div></div>
     <form id="f">
       <div class="avatar"><img src="/icon.svg" alt="" /></div>
@@ -91,6 +105,7 @@
       <p id="msg">Enter the Dash password to use this device.</p>
       <p class="err" id="err" role="alert"></p>
     </form>
+    <script src="/js/aurora.js"></script>
     <script>
       (async () => {
         const $ = (id) => document.getElementById(id);
