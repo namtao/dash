@@ -58,6 +58,9 @@ const DEFAULT_WORKSPACE = {
   themeAuto: false,
   // Giao diện kính (liquid glass): khung trong mờ nổi trên ảnh nền / nền gradient
   glass: false,
+  // Hiệu ứng nền phía sau workbench: "aurora" = các vệt màu trôi chậm, "none" = nền phẳng
+  backdrop: "aurora",
+  backdropMotion: "normal", // tốc độ trôi của nền aurora: off | slow | normal | fast
   // Menu bar macOS (menubar.js): giá coin, thời tiết, âm lịch, lịch thể thao; tắt hết thì app menu bar thoát ngay
   coinMenuBar: true,
   weatherMenuBar: false,
@@ -78,6 +81,8 @@ const MENUBAR_PARTS = ["coin", "weather", "lunar", "sports"];
 // Thư mục / dự án trên máy SSH: ssh://<id hồ sơ>/đường/dẫn/tuyệt/đối
 const REMOTE_RE = /^ssh:\/\/([^/]+)(\/.*)$/;
 const CURSOR_STYLES = ["bar", "block", "underline"];
+const BACKDROPS = ["aurora", "none"];
+const BACKDROP_MOTIONS = ["normal", "slow", "fast", "off"];
 const PERMISSION_MODES = ["default", "acceptEdits", "plan", "bypassPermissions", "auto"];
 const DB_TYPES = ["postgres", "mysql", "mssql", "sqlite"];
 const DB_PORTS = { postgres: 5432, mysql: 3306, mssql: 1433, sqlite: null };
@@ -189,6 +194,8 @@ function normalizeWorkspace(raw = {}) {
     else out[key] = String(v ?? def).trim();
   }
   if (!CURSOR_STYLES.includes(out.cursorStyle)) out.cursorStyle = DEFAULT_WORKSPACE.cursorStyle;
+  if (!BACKDROPS.includes(out.backdrop)) out.backdrop = DEFAULT_WORKSPACE.backdrop;
+  if (!BACKDROP_MOTIONS.includes(out.backdropMotion)) out.backdropMotion = DEFAULT_WORKSPACE.backdropMotion;
   // giữ các phần hợp lệ theo thứ tự đã gõ, phần thiếu nối vào cuối
   const order = [...new Set(out.menuBarOrder.split(",").map((x) => x.trim()).filter((x) => MENUBAR_PARTS.includes(x)))];
   out.menuBarOrder = [...order, ...MENUBAR_PARTS.filter((x) => !order.includes(x))].join(",");

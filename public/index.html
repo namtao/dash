@@ -15,6 +15,10 @@
       // Áp theme trước khi vẽ trang để không bị nháy (mặc định One Dark Pro)
       try {
         if (JSON.parse(localStorage.getItem("dash:theme") || '"dark"') === "dark") document.documentElement.dataset.theme = "dark";
+        if ((localStorage.getItem("dash:backdrop") || "aurora") === "aurora") document.documentElement.classList.add("aurora");
+        const am = localStorage.getItem("dash:backdropMotion") || "normal";
+        if (am === "off") document.documentElement.classList.add("aurora-still");
+        else document.documentElement.style.setProperty("--aurora-t", { slow: 2, fast: 0.5 }[am] || 1);
         if (localStorage.getItem("dash:glass") === "1") {
           const h = document.documentElement, bg = localStorage.getItem("dash:bg"), th = localStorage.getItem("dash:bgThumb");
           h.classList.add("glass");
@@ -41,6 +45,7 @@
     </script>
   </head>
   <body>
+    <div id="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="a5"></i></div>
     <div class="wb">
       <header class="titlebar">
         <a class="brand" href="#" data-action="home" title="Projects overview">

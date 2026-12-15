@@ -1411,3 +1411,64 @@ html[data-theme="dark"] .ci-host { --ci0: #338ced; --ci1: #e76624; --ci2: #00a88
   .ci-ck-badge { min-width: 0; }
   .ci-ck > summary { flex-wrap: wrap; }
 }
+
+/* ---------- Nền Aurora (Settings → Appearance → Background effect, html.aurora) ----------
+   Ba vệt màu mờ trôi rất chậm phía sau cả workbench. Chỉ đổi transform nên trình duyệt vẽ trên GPU, không vẽ lại trang.
+   Khung (tiêu đề, activity bar, side bar, thanh trạng thái, dải tab) hơi trong để thấy nền; editor, terminal, viewer giữ
+   nền đặc cho dễ đọc. Không dùng backdrop-filter ở đây: làm mờ trên nền đang chuyển động phải tính lại mỗi khung hình. */
+#aurora { display: none; }
+html.aurora #aurora {
+  display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  --aurora-base: #f1f4fa;
+  --aurora-1: rgba(37, 99, 235, 0.26); --aurora-2: rgba(124, 58, 237, 0.22); --aurora-3: rgba(13, 148, 136, 0.22);
+  --aurora-4: rgba(219, 39, 119, 0.17); --aurora-5: rgba(217, 119, 6, 0.17);
+  background: var(--aurora-base);
+}
+html.aurora[data-theme="dark"] #aurora {
+  --aurora-base: #1d2026;
+  --aurora-1: rgba(82, 139, 255, 0.4); --aurora-2: rgba(198, 120, 221, 0.34); --aurora-3: rgba(86, 182, 194, 0.32);
+  --aurora-4: rgba(255, 107, 157, 0.26); --aurora-5: rgba(229, 192, 123, 0.22);
+}
+/* --aurora-t: hệ số thời gian (Settings → Background motion: slow 2, normal 1, fast 0.5), app.js đặt trên <html> */
+#aurora i {
+  position: absolute; border-radius: 50%; will-change: transform;
+  animation: var(--aurora-k) calc(var(--aurora-d) * var(--aurora-t, 1)) ease-in-out infinite alternate;
+}
+#aurora .a1 { --aurora-k: dash-aurora-1; --aurora-d: 18s; width: 70vw; height: 85vh; left: -15vw; top: -30vh; background: radial-gradient(closest-side, var(--aurora-1), transparent); }
+#aurora .a2 { --aurora-k: dash-aurora-2; --aurora-d: 23s; width: 62vw; height: 80vh; right: -18vw; top: -5vh; background: radial-gradient(closest-side, var(--aurora-2), transparent); }
+#aurora .a3 { --aurora-k: dash-aurora-3; --aurora-d: 27s; width: 70vw; height: 75vh; left: 18vw; bottom: -38vh; background: radial-gradient(closest-side, var(--aurora-3), transparent); }
+#aurora .a4 { --aurora-k: dash-aurora-4; --aurora-d: 21s; width: 48vw; height: 60vh; left: 30vw; top: 10vh; background: radial-gradient(closest-side, var(--aurora-4), transparent); }
+#aurora .a5 { --aurora-k: dash-aurora-5; --aurora-d: 25s; width: 50vw; height: 62vh; left: -12vw; bottom: -20vh; background: radial-gradient(closest-side, var(--aurora-5), transparent); }
+@keyframes dash-aurora-1 { 50% { transform: translate3d(28%, 18%, 0) scale(1.2); } 100% { transform: translate3d(10%, 40%, 0) scale(0.95); } }
+@keyframes dash-aurora-2 { 50% { transform: translate3d(-30%, 22%, 0) scale(1.15); } 100% { transform: translate3d(-12%, 45%, 0) scale(1.25); } }
+@keyframes dash-aurora-3 { 50% { transform: translate3d(-25%, -30%, 0) scale(1.2); } 100% { transform: translate3d(20%, -15%, 0) scale(1.05); } }
+@keyframes dash-aurora-4 { 50% { transform: translate3d(35%, 25%, 0) scale(1.3); } 100% { transform: translate3d(-40%, 10%, 0) scale(0.9); } }
+@keyframes dash-aurora-5 { 50% { transform: translate3d(40%, -25%, 0) scale(1.2); } 100% { transform: translate3d(70%, 10%, 0) scale(1); } }
+/* đứng yên khi tắt chuyển động trong Settings, khi hệ thống yêu cầu giảm chuyển động, và dưới liquid glass
+   (lớp kính làm mờ phải tính lại mỗi khung hình) */
+html.aurora-still #aurora i { animation: none; }
+@media (prefers-reduced-motion: reduce) { #aurora i { animation: none; } }
+html.glass #aurora { background: none; }
+html.glass #aurora i { animation: none; }
+html.glass.has-bg #aurora { display: none; }
+
+html.aurora:not(.glass) {
+  --wb-title: rgba(243, 244, 246, 0.72);
+  --wb-activity: rgba(233, 235, 239, 0.72);
+  --wb-side: rgba(247, 248, 250, 0.8);
+  --wb-status: rgba(233, 235, 239, 0.82);
+  --wb-tab: rgba(236, 238, 241, 0.62);
+}
+html.aurora:not(.glass)[data-theme="dark"] {
+  --wb-title: rgba(40, 44, 52, 0.72);
+  --wb-activity: rgba(40, 44, 52, 0.72);
+  --wb-side: rgba(33, 37, 43, 0.8);
+  --wb-status: rgba(33, 37, 43, 0.82);
+  --wb-tab: rgba(33, 37, 43, 0.62);
+}
+/* body trong suốt để #aurora (z-index: -1) luôn nằm trên nền trang */
+html.aurora:not(.glass), html.aurora:not(.glass) body { background: transparent; }
+html.aurora:not(.glass) :is(.wb, .editors) { background: transparent; }
+/* trang tổng quan / dự án: nền trong, thẻ gần như đặc để chữ vẫn rõ */
+html.aurora:not(.glass) .editors > main.main { background: transparent; --panel: rgba(255, 255, 255, 0.86); }
+html.aurora:not(.glass)[data-theme="dark"] .editors > main.main { --panel: rgba(33, 37, 43, 0.86); }

@@ -253,6 +253,14 @@ async function applyAppearance() {
   if (url) localStorage.setItem("dash:bg", url);
   else for (const k of ["dash:bg", "dash:bgThumb", "dash:bgThumbSrc"]) localStorage.removeItem(k);
   root.classList.toggle("has-bg", glass && !!url);
+  // Nền Aurora (#aurora trong index.html): nhớ ở localStorage để lần mở sau bật ngay trước khi vẽ
+  const aurora = (ws.backdrop || "aurora") === "aurora";
+  localStorage.setItem("dash:backdrop", aurora ? "aurora" : "none");
+  root.classList.toggle("aurora", aurora);
+  const motion = ws.backdropMotion || "normal";
+  localStorage.setItem("dash:backdropMotion", motion);
+  root.classList.toggle("aurora-still", motion === "off");
+  root.style.setProperty("--aurora-t", String({ slow: 2, fast: 0.5 }[motion] || 1));
   if (glass && url) root.style.setProperty("--bg-image", `url(${JSON.stringify(url)})`);
   else root.style.removeProperty("--bg-image");
   if (!glass || localStorage.getItem("dash:bgThumbSrc") !== url) root.style.removeProperty("--bg-thumb");
