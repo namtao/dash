@@ -1413,51 +1413,8 @@ html[data-theme="dark"] .ci-host { --ci0: #338ced; --ci1: #e76624; --ci2: #00a88
 }
 
 /* ---------- Nền Aurora (Settings → Appearance → Background effect, html.aurora) ----------
-   Sáu vệt màu cực quang trôi chậm phía sau cả workbench. Chỉ đổi transform nên trình duyệt vẽ trên GPU, không vẽ lại trang.
-   Khung (tiêu đề, activity bar, side bar, thanh trạng thái, dải tab) hơi trong để thấy nền; editor, terminal, viewer giữ
-   nền đặc cho dễ đọc. Không dùng backdrop-filter ở đây: làm mờ trên nền đang chuyển động phải tính lại mỗi khung hình. */
-#aurora { display: none; }
-/* màu cực quang: xanh bạc hà nhạt góc trái trên, đỏ mận góc phải trên, tím lavender và hồng ở giữa,
-   xanh lục sáng phía dưới, chút vàng chanh góc phải dưới; nền tối xanh tím than như trời đêm */
-html.aurora #aurora {
-  display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
-  --aurora-base: #f4f3f9;
-  --aurora-1: rgba(16, 185, 129, 0.13); --aurora-2: rgba(219, 39, 119, 0.12); --aurora-3: rgba(34, 197, 94, 0.14);
-  --aurora-4: rgba(139, 92, 246, 0.15); --aurora-5: rgba(236, 72, 153, 0.12); --aurora-6: rgba(163, 230, 53, 0.13);
-  background: var(--aurora-base);
-}
-html.aurora[data-theme="dark"] #aurora {
-  --aurora-base: #171a2c;
-  --aurora-1: rgba(110, 231, 183, 0.16); --aurora-2: rgba(194, 24, 91, 0.3); --aurora-3: rgba(93, 255, 138, 0.2);
-  --aurora-4: rgba(180, 140, 255, 0.26); --aurora-5: rgba(255, 111, 181, 0.22); --aurora-6: rgba(217, 249, 157, 0.12);
-}
-/* Tên animation viết thẳng từng vệt (Safari bỏ qua cả dòng animation khi tên lấy từ var()). Tốc độ: --aurora-t
-   (Settings → Background motion: slow 2, normal 1, fast 0.5), app.js đặt trên <html>. */
-#aurora i { position: absolute; border-radius: 50%; will-change: transform, opacity; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
-#aurora .a1 { width: 70vw; height: 60vh; left: -18vw; top: -26vh; background: radial-gradient(closest-side, var(--aurora-1), transparent); animation-name: dash-aurora-1; animation-duration: calc(12s * var(--aurora-t, 1)); }
-#aurora .a2 { width: 60vw; height: 75vh; right: -18vw; top: -28vh; background: radial-gradient(closest-side, var(--aurora-2), transparent); animation-name: dash-aurora-2; animation-duration: calc(15s * var(--aurora-t, 1)); }
-#aurora .a3 { width: 50vw; height: 70vh; left: 22vw; bottom: -32vh; background: radial-gradient(closest-side, var(--aurora-3), transparent); animation-name: dash-aurora-3; animation-duration: calc(18s * var(--aurora-t, 1)); }
-#aurora .a4 { width: 50vw; height: 70vh; left: 18vw; top: -4vh; background: radial-gradient(closest-side, var(--aurora-4), transparent); animation-name: dash-aurora-4; animation-duration: calc(14s * var(--aurora-t, 1)); }
-#aurora .a5 { width: 45vw; height: 65vh; right: 2vw; top: 14vh; background: radial-gradient(closest-side, var(--aurora-5), transparent); animation-name: dash-aurora-5; animation-duration: calc(16s * var(--aurora-t, 1)); }
-#aurora .a6 { width: 34vw; height: 45vh; right: -6vw; bottom: -18vh; background: radial-gradient(closest-side, var(--aurora-6), transparent); animation-name: dash-aurora-6; animation-duration: calc(13s * var(--aurora-t, 1)); }
-/* Hiệu ứng loang: mỗi vệt gần như đứng tại chỗ, lan rộng rồi co lại, đậm lên rồi mờ đi để hòa vào nhau.
-   Không xoay, chỉ dịch rất ít (≤ 8%) nên không thành vòng xoáy. */
-@keyframes dash-aurora-1 { 0% { transform: translate3d(0, 0, 0) scale(0.85, 0.8); opacity: 0.45; } 50% { transform: translate3d(4%, 3%, 0) scale(1.3, 1.15); opacity: 1; } 100% { transform: translate3d(6%, 6%, 0) scale(1.05, 1.35); opacity: 0.6; } }
-@keyframes dash-aurora-2 { 0% { transform: translate3d(0, 0, 0) scale(1.1, 0.9); opacity: 0.9; } 50% { transform: translate3d(-5%, 4%, 0) scale(0.85, 1.2); opacity: 0.5; } 100% { transform: translate3d(-3%, 8%, 0) scale(1.3, 1.25); opacity: 1; } }
-@keyframes dash-aurora-3 { 0% { transform: translate3d(0, 0, 0) scale(0.8, 0.9); opacity: 0.5; } 50% { transform: translate3d(-4%, -5%, 0) scale(1.35, 1.1); opacity: 1; } 100% { transform: translate3d(3%, -3%, 0) scale(1, 1.3); opacity: 0.7; } }
-@keyframes dash-aurora-4 { 0% { transform: translate3d(0, 0, 0) scale(1.15, 1); opacity: 1; } 50% { transform: translate3d(5%, 3%, 0) scale(0.85, 1.25); opacity: 0.55; } 100% { transform: translate3d(-4%, 5%, 0) scale(1.3, 0.95); opacity: 0.9; } }
-@keyframes dash-aurora-5 { 0% { transform: translate3d(0, 0, 0) scale(0.9, 1.1); opacity: 0.6; } 50% { transform: translate3d(-4%, -3%, 0) scale(1.25, 1.3); opacity: 1; } 100% { transform: translate3d(5%, 2%, 0) scale(1.1, 0.85); opacity: 0.45; } }
-@keyframes dash-aurora-6 { 0% { transform: translate3d(0, 0, 0) scale(1, 0.85); opacity: 0.5; } 50% { transform: translate3d(-5%, -4%, 0) scale(1.35, 1.2); opacity: 1; } 100% { transform: translate3d(-2%, -7%, 0) scale(0.9, 1.15); opacity: 0.65; } }
-
-/* Sơn loang bằng WebGL (public/js/aurora.js): khi canvas chạy được thì ẩn các vệt CSS */
-#aurora canvas.aurora-paint { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
-html.aurora-paint #aurora canvas.aurora-paint { display: block; }
-html.aurora-paint #aurora i { display: none; }
-html.aurora-still #aurora i { animation: none; }
-@media (prefers-reduced-motion: reduce) { #aurora i { animation: none; } }
-/* dưới liquid glass: các vệt vẫn trôi, nền gradient của kính ở dưới cùng */
-html.glass #aurora { background: none; }
-html.glass.has-bg #aurora { display: none; }
+   Lớp màu (#aurora) ở public/aurora.css, dùng chung với trang đăng nhập. Ở đây chỉ làm khung trong suốt để thấy nền:
+   tiêu đề, activity bar, side bar, thanh trạng thái, dải tab hơi trong; editor, terminal, viewer giữ nền đặc cho dễ đọc. */
 
 html.aurora:not(.glass) {
   --wb-title: rgba(243, 244, 246, 0.72);
