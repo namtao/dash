@@ -9,7 +9,7 @@
       ["backgroundOpacity", "Background strength (%)", "number", "How visible the image is over the workspace, 3 to 60. Around 10 to 20 keeps text easy to read."],
       ["themeAuto", "Auto dark / light theme", "bool", "Use the light theme on a bright background and the dark theme on a dark one. Without a background, or with an image from another site, follow the system setting. Pressing the theme button turns this off."],
       ["backdrop", "Background effect", ["aurora", "none"], "aurora: soft colour glows that drift behind the workspace. none: a plain background. Not shown behind Liquid glass with a background image."],
-      ["backdropMotion", "Background motion", ["normal", "slow", "fast", "off"], "How fast the aurora drifts. It also stays still under Liquid glass and when the system asks for reduced motion (macOS: System Settings → Accessibility → Display → Reduce motion)."],
+      ["backdropMotion", "Background motion", ["normal", "slow", "fast", "off"], "How fast the aurora drifts. off keeps it still. It also stays still when the system asks for reduced motion (macOS: System Settings → Accessibility → Display → Reduce motion)."],
       ["glass", "Liquid glass", "bool", "Frosted, see-through panels floating over the background image, or over a soft color gradient when there is no image. The image shows at full strength behind the glass."],
     ]],
     ["Terminal", [

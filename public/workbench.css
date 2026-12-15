@@ -1413,43 +1413,44 @@ html[data-theme="dark"] .ci-host { --ci0: #338ced; --ci1: #e76624; --ci2: #00a88
 }
 
 /* ---------- Nền Aurora (Settings → Appearance → Background effect, html.aurora) ----------
-   Ba vệt màu mờ trôi rất chậm phía sau cả workbench. Chỉ đổi transform nên trình duyệt vẽ trên GPU, không vẽ lại trang.
+   Sáu vệt màu cực quang trôi chậm phía sau cả workbench. Chỉ đổi transform nên trình duyệt vẽ trên GPU, không vẽ lại trang.
    Khung (tiêu đề, activity bar, side bar, thanh trạng thái, dải tab) hơi trong để thấy nền; editor, terminal, viewer giữ
    nền đặc cho dễ đọc. Không dùng backdrop-filter ở đây: làm mờ trên nền đang chuyển động phải tính lại mỗi khung hình. */
 #aurora { display: none; }
+/* màu cực quang: xanh bạc hà nhạt góc trái trên, đỏ mận góc phải trên, tím lavender và hồng ở giữa,
+   xanh lục sáng phía dưới, chút vàng chanh góc phải dưới; nền tối xanh tím than như trời đêm */
 html.aurora #aurora {
   display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
-  --aurora-base: #f1f4fa;
-  --aurora-1: rgba(37, 99, 235, 0.26); --aurora-2: rgba(124, 58, 237, 0.22); --aurora-3: rgba(13, 148, 136, 0.22);
-  --aurora-4: rgba(219, 39, 119, 0.17); --aurora-5: rgba(217, 119, 6, 0.17);
+  --aurora-base: #f4f3f9;
+  --aurora-1: rgba(16, 185, 129, 0.13); --aurora-2: rgba(219, 39, 119, 0.12); --aurora-3: rgba(34, 197, 94, 0.14);
+  --aurora-4: rgba(139, 92, 246, 0.15); --aurora-5: rgba(236, 72, 153, 0.12); --aurora-6: rgba(163, 230, 53, 0.13);
   background: var(--aurora-base);
 }
 html.aurora[data-theme="dark"] #aurora {
-  --aurora-base: #1d2026;
-  --aurora-1: rgba(82, 139, 255, 0.4); --aurora-2: rgba(198, 120, 221, 0.34); --aurora-3: rgba(86, 182, 194, 0.32);
-  --aurora-4: rgba(255, 107, 157, 0.26); --aurora-5: rgba(229, 192, 123, 0.22);
+  --aurora-base: #171a2c;
+  --aurora-1: rgba(110, 231, 183, 0.16); --aurora-2: rgba(194, 24, 91, 0.3); --aurora-3: rgba(93, 255, 138, 0.2);
+  --aurora-4: rgba(180, 140, 255, 0.26); --aurora-5: rgba(255, 111, 181, 0.22); --aurora-6: rgba(217, 249, 157, 0.12);
 }
-/* --aurora-t: hệ số thời gian (Settings → Background motion: slow 2, normal 1, fast 0.5), app.js đặt trên <html> */
-#aurora i {
-  position: absolute; border-radius: 50%; will-change: transform;
-  animation: var(--aurora-k) calc(var(--aurora-d) * var(--aurora-t, 1)) ease-in-out infinite alternate;
-}
-#aurora .a1 { --aurora-k: dash-aurora-1; --aurora-d: 18s; width: 70vw; height: 85vh; left: -15vw; top: -30vh; background: radial-gradient(closest-side, var(--aurora-1), transparent); }
-#aurora .a2 { --aurora-k: dash-aurora-2; --aurora-d: 23s; width: 62vw; height: 80vh; right: -18vw; top: -5vh; background: radial-gradient(closest-side, var(--aurora-2), transparent); }
-#aurora .a3 { --aurora-k: dash-aurora-3; --aurora-d: 27s; width: 70vw; height: 75vh; left: 18vw; bottom: -38vh; background: radial-gradient(closest-side, var(--aurora-3), transparent); }
-#aurora .a4 { --aurora-k: dash-aurora-4; --aurora-d: 21s; width: 48vw; height: 60vh; left: 30vw; top: 10vh; background: radial-gradient(closest-side, var(--aurora-4), transparent); }
-#aurora .a5 { --aurora-k: dash-aurora-5; --aurora-d: 25s; width: 50vw; height: 62vh; left: -12vw; bottom: -20vh; background: radial-gradient(closest-side, var(--aurora-5), transparent); }
-@keyframes dash-aurora-1 { 50% { transform: translate3d(28%, 18%, 0) scale(1.2); } 100% { transform: translate3d(10%, 40%, 0) scale(0.95); } }
-@keyframes dash-aurora-2 { 50% { transform: translate3d(-30%, 22%, 0) scale(1.15); } 100% { transform: translate3d(-12%, 45%, 0) scale(1.25); } }
-@keyframes dash-aurora-3 { 50% { transform: translate3d(-25%, -30%, 0) scale(1.2); } 100% { transform: translate3d(20%, -15%, 0) scale(1.05); } }
-@keyframes dash-aurora-4 { 50% { transform: translate3d(35%, 25%, 0) scale(1.3); } 100% { transform: translate3d(-40%, 10%, 0) scale(0.9); } }
-@keyframes dash-aurora-5 { 50% { transform: translate3d(40%, -25%, 0) scale(1.2); } 100% { transform: translate3d(70%, 10%, 0) scale(1); } }
-/* đứng yên khi tắt chuyển động trong Settings, khi hệ thống yêu cầu giảm chuyển động, và dưới liquid glass
-   (lớp kính làm mờ phải tính lại mỗi khung hình) */
+/* Tên animation viết thẳng từng vệt (Safari bỏ qua cả dòng animation khi tên lấy từ var()). Tốc độ: --aurora-t
+   (Settings → Background motion: slow 2, normal 1, fast 0.5), app.js đặt trên <html>. */
+#aurora i { position: absolute; border-radius: 50%; will-change: transform; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
+#aurora .a1 { width: 70vw; height: 60vh; left: -18vw; top: -26vh; background: radial-gradient(closest-side, var(--aurora-1), transparent); animation-name: dash-aurora-1; animation-duration: calc(12s * var(--aurora-t, 1)); }
+#aurora .a2 { width: 60vw; height: 75vh; right: -18vw; top: -28vh; background: radial-gradient(closest-side, var(--aurora-2), transparent); animation-name: dash-aurora-2; animation-duration: calc(15s * var(--aurora-t, 1)); }
+#aurora .a3 { width: 50vw; height: 70vh; left: 22vw; bottom: -32vh; background: radial-gradient(closest-side, var(--aurora-3), transparent); animation-name: dash-aurora-3; animation-duration: calc(18s * var(--aurora-t, 1)); }
+#aurora .a4 { width: 50vw; height: 70vh; left: 18vw; top: -4vh; background: radial-gradient(closest-side, var(--aurora-4), transparent); animation-name: dash-aurora-4; animation-duration: calc(14s * var(--aurora-t, 1)); }
+#aurora .a5 { width: 45vw; height: 65vh; right: 2vw; top: 14vh; background: radial-gradient(closest-side, var(--aurora-5), transparent); animation-name: dash-aurora-5; animation-duration: calc(16s * var(--aurora-t, 1)); }
+#aurora .a6 { width: 34vw; height: 45vh; right: -6vw; bottom: -18vh; background: radial-gradient(closest-side, var(--aurora-6), transparent); animation-name: dash-aurora-6; animation-duration: calc(13s * var(--aurora-t, 1)); }
+@keyframes dash-aurora-1 { 0% { transform: translate3d(0, 0, 0) rotate(-8deg) scale(1); } 50% { transform: translate3d(28%, 18%, 0) rotate(6deg) scale(1.2); } 100% { transform: translate3d(10%, 40%, 0) rotate(-4deg) scale(0.95); } }
+@keyframes dash-aurora-2 { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-30%, 22%, 0) scale(1.15); } 100% { transform: translate3d(-12%, 45%, 0) scale(1.25); } }
+@keyframes dash-aurora-3 { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-25%, -30%, 0) scale(1.2); } 100% { transform: translate3d(20%, -15%, 0) scale(1.05); } }
+@keyframes dash-aurora-4 { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(35%, 25%, 0) scale(1.3); } 100% { transform: translate3d(-40%, 10%, 0) scale(0.9); } }
+@keyframes dash-aurora-6 { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-35%, -20%, 0) scale(1.2); } 100% { transform: translate3d(-15%, -35%, 0) scale(0.95); } }
+@keyframes dash-aurora-5 { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(40%, -25%, 0) scale(1.2); } 100% { transform: translate3d(70%, 10%, 0) scale(1); } }
+/* đứng yên khi tắt chuyển động trong Settings, hoặc khi hệ thống yêu cầu giảm chuyển động */
 html.aurora-still #aurora i { animation: none; }
 @media (prefers-reduced-motion: reduce) { #aurora i { animation: none; } }
+/* dưới liquid glass: các vệt vẫn trôi, nền gradient của kính ở dưới cùng */
 html.glass #aurora { background: none; }
-html.glass #aurora i { animation: none; }
 html.glass.has-bg #aurora { display: none; }
 
 html.aurora:not(.glass) {
