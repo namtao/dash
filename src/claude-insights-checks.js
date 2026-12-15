@@ -147,7 +147,7 @@ const day = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
 function statsText(o) {
   const p = o.kpi;
   const L = [];
-  L.push(`Chi phí ước tính: ${usd(p.cost)}${p.prevCost != null ? ` (khoảng dài bằng thế ngay trước đó: ${usd(p.prevCost)})` : ""} · ${p.sessions} chat · ${p.prompts} prompt · ${p.subagentRuns} lần chạy subagent (${Math.round(p.subShare * 100)}% chi phí) · vượt ngưỡng context ${usd(p.overCtxCost)} · dựng lại cache sau khi nghỉ ${usd(p.rebuildCost)}`);
+  L.push(`Chi phí ước tính: ${usd(p.cost)}${p.prevCost != null ? ` (khoảng dài bằng thế ngay trước đó: ${usd(p.prevCost)})` : ""} · ${p.sessions} chat · ${p.prompts} prompt · ${p.subagentRuns} lần chạy subagent (${Math.round(p.subShare * 100)}% chi phí) · vượt ngưỡng context ${usd(p.overCtxCost)} · dựng lại cache sau khi nghỉ ${usd(p.rebuildCost)} · ${p.reEdits} lần chat chính sửa file sau khi fullstack-developer/recipe-coder trả kết quả (cùng prompt)`);
   L.push(`Model: ${o.models.slice(0, 6).map((m) => `${m.model} ${usd(m.cost)} (${m.msgs} lượt)`).join(" · ")}`);
   L.push(`Đội (agent): ${o.team.slice(0, 10).map((t) => `${t.type} ${t.runs}× ${usd(t.cost)}${t.errors ? ` ${t.errors} lỗi` : ""}`).join(" · ")}`);
   L.push("\nCảnh báo theo luật:");

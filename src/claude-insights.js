@@ -15,6 +15,7 @@ const err = (status, message) => Object.assign(new Error(message), { status });
 const SID_RE = /^[A-Za-z0-9-]{8,80}$/;
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const AGENT_TOOLS = new Set(["Agent", "Task"]);
+const CODE_AGENTS = new Set(["fullstack-developer", "recipe-coder"]);
 const INTERESTING = /"type":"(assistant|user|system|cost-state|ai-title|custom-title)"/;
 
 // Tỉ lệ giá giữa các loại token (giống nhau ở mọi model Claude): output 5×, ghi cache 5 phút 1.25×,
@@ -34,7 +35,10 @@ const errorKind = (t) => (/doesn't want to proceed|was rejected|user (denied|rej
 
 // ---------- tóm tắt một file ----------
 async function parseFile(file, kind) {
-  const s = { file, kind, sessionId: "", agentId: "", cwd: "", branch: "", title: "", start: 0, end: 0, msgs: [], tools: {}, spawns: [], errors: { denied: 0, hook: 0, other: 0 }, compactions: [], summaries: [], images: 0, edits: 0, bash: [], turns: [], costs: [] };
+  const s = { file, kind, sessionId: "", agentId: "", cwd: "", branch: "", title: "", start: 0, end: 0, msgs: [], tools: {}, spawns: [], errors: { denied: 0, hook: 0, other: 0 }, compactions: [], summaries: [], images: 0, edits: 0, reEdits: [], bash: [], turns: [], costs: [] };
+  // Agent code đã trả kết quả trong prompt này: lần sửa sau đó ở chat chính tính là sửa lại (reEdits)
+  const codeIds = new Set();
+  let afterCode = false;
   const seen = new Map(); // message.id → bản ghi msg (một message bị tách thành nhiều dòng, mỗi dòng một khối)
   const toolNames = new Map(); // tool_use id → tên, để biết lỗi thuộc công cụ nào
   let turn = null;
@@ -83,9 +87,14 @@ async function parseFile(file, kind) {
           rec?.tl.push(name);
           (s.tools[name] ||= { calls: 0, errors: 0 }).calls++;
           const inp = b.input || {};
-          if (EDIT_TOOLS.has(name)) s.edits++;
-          else if (name === "Bash" && inp.command) s.bash.push(String(inp.command).slice(0, 400));
-          else if (AGENT_TOOLS.has(name)) s.spawns.push({ id: b.id, type: inp.subagent_type || "general-purpose", description: String(inp.description || "").slice(0, 120), model: inp.model || "", t });
+          if (EDIT_TOOLS.has(name)) {
+            s.edits++;
+            if (afterCode && !j.isSidechain) s.reEdits.push(t);
+          } else if (name === "Bash" && inp.command) s.bash.push(String(inp.command).slice(0, 400));
+          else if (AGENT_TOOLS.has(name)) {
+            if (CODE_AGENTS.has(inp.subagent_type) && !j.isSidechain) codeIds.add(b.id);
+            s.spawns.push({ id: b.id, type: inp.subagent_type || "general-purpose", description: String(inp.description || "").slice(0, 120), model: inp.model || "", t });
+          }
         } else if (b?.type === "text" && b.text && turn && !j.isSidechain) turn.reply = b.text;
       }
     } else if (j.type === "user" && j.message) {
@@ -93,6 +102,8 @@ async function parseFile(file, kind) {
       s.images += countImages(c);
       if (Array.isArray(c)) {
         for (const b of c) {
+          // Agent chạy nền trả "launched" ngay; kết quả thật về qua task-notification bên dưới
+          if (b?.type === "tool_result" && codeIds.has(b.tool_use_id) && !/launched|in the background/i.test(resultText(b.content).slice(0, 300))) afterCode = true;
           if (b?.type !== "tool_result" || !b.is_error) continue;
           const kindE = errorKind(resultText(b.content));
           s.errors[kindE]++;
@@ -107,7 +118,9 @@ async function parseFile(file, kind) {
       if (j.isMeta || j.isSidechain || kind !== "main") continue;
       if (Array.isArray(c) && c.some((b) => b?.type === "tool_result")) continue;
       const text = textOf(c).trim();
+      if (codeIds.size && /^<task-notification/.test(text)) afterCode = true;
       if (!text || /^<(local-command|command-message|bash-|task-notification)/.test(text)) continue;
+      afterCode = false;
       if (turn) s.turns.push(closeTurn(turn));
       const slash = /^<command-name>/.test(text);
       turn = { t, text: slash ? (text.match(/<command-name>([^<]*)/)?.[1] || "/command") : ownWords(text).slice(0, 160), slash, lang: slash ? 0 : nonAscii(text.slice(0, 2000)), reply: "" };
@@ -290,7 +303,7 @@ async function overview({ days = 30, from = 0, replyWords = 150, ctxLimit = 1500
   const sess = (f) => {
     let x = sessions.get(f.sessionId);
     if (!x) {
-      x = { sessionId: f.sessionId, title: "", cwd: "", branch: "", start: 0, end: 0, cost: 0, tokens: 0, subCost: 0, subagents: 0, compactions: 0, peakCtx: 0, prompts: 0, edits: 0, checked: false, gitWrites: 0, images: 0, errors: 0, calls: 0, denied: 0, hook: 0, overCtxCost: 0, rebuilds: 0, rebuildCost: 0, searchCalls: 0, searchCost: 0, turns: [] };
+      x = { sessionId: f.sessionId, title: "", cwd: "", branch: "", start: 0, end: 0, cost: 0, tokens: 0, subCost: 0, subagents: 0, compactions: 0, peakCtx: 0, prompts: 0, edits: 0, reEdits: 0, checked: false, gitWrites: 0, images: 0, errors: 0, calls: 0, denied: 0, hook: 0, overCtxCost: 0, rebuilds: 0, rebuildCost: 0, searchCalls: 0, searchCost: 0, turns: [] };
       sessions.set(f.sessionId, x);
     }
     return x;
@@ -320,6 +333,7 @@ async function overview({ days = 30, from = 0, replyWords = 150, ctxLimit = 1500
       add(edges, `${from}\u0000${type}`, 1);
     }
     s.edits += f.edits;
+    s.reEdits += f.reEdits.filter((t) => t >= since).length;
     s.images += f.kind === "main" ? f.images : 0;
     s.gitWrites += f.bash.filter((c) => GIT_WRITE.test(c)).length;
     if (f.bash.some((c) => check.test(c))) s.checked = true;
@@ -413,6 +427,7 @@ async function overview({ days = 30, from = 0, replyWords = 150, ctxLimit = 1500
       subShare: cost ? subCost / cost : 0,
       overCtxCost: sum("overCtxCost"),
       rebuildCost: sum("rebuildCost"),
+      reEdits: sum("reEdits"),
     },
     daily: Object.values(daily).sort((a, b) => a.day.localeCompare(b.day)),
     models: Object.values(models).sort((a, b) => b.cost - a.cost || b.tokens - a.tokens),
