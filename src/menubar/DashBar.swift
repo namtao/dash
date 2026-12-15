@@ -35,11 +35,10 @@ struct Detail: Decodable {
   let symbol: String
   let price: Double?
   let change: Double?
-  let change24h: Double?
-  let high24h: Double?
-  let low24h: Double?
-  let volume24h: Double?
-  let candles: [Double]?
+  let dayHigh: Double?
+  let dayLow: Double?
+  let dayVolume: Double?
+  let candles: [[Double]]?
   let mark: Double?
   let index: Double?
   let fundingRate: Double?
@@ -751,26 +750,41 @@ extension Row where V == Text {
   }
 }
 
-// Đường giá 24h (nến 1h), tô màu theo chiều tăng / giảm
-struct Sparkline: View {
-  let values: [Double]
+// Biểu đồ nến ngày (1d, UTC), mỗi nến [open, high, low, close]; xanh khi đóng >= mở, đỏ khi ngược lại
+struct CandleChart: View {
+  let candles: [[Double]]
   var body: some View {
-    let lo = values.min() ?? 0, hi = values.max() ?? 1
+    let bars = candles.filter { $0.count == 4 && $0.allSatisfy(\.isFinite) }
+    let lo = bars.map { $0[2] }.min() ?? 0, hi = bars.map { $0[1] }.max() ?? 1
     let span = max(hi - lo, hi * 1e-9)
-    let color = trend((values.last ?? 0) - (values.first ?? 0))
-    GeometryReader { g in
-      let pts = values.enumerated().map { i, v in
-        CGPoint(x: g.size.width * CGFloat(i) / CGFloat(max(values.count - 1, 1)), y: g.size.height * (1 - CGFloat((v - lo) / span)))
+    Canvas { ctx, size in
+      let pad: CGFloat = 13 // chừa chỗ trên / dưới cho nhãn giá cao, thấp nhất
+      let step = size.width / CGFloat(max(bars.count, 1))
+      let body = max(step * 0.65, 1)
+      let y = { (v: Double) in pad + (size.height - 2 * pad) * (1 - CGFloat((v - lo) / span)) }
+      let xAt = { (i: Int) in step * (CGFloat(i) + 0.5) }
+      for (i, c) in bars.enumerated() {
+        let color = trend(c[3] - c[0])
+        let x = xAt(i)
+        var wick = Path()
+        wick.move(to: CGPoint(x: x, y: y(c[1])))
+        wick.addLine(to: CGPoint(x: x, y: y(c[2])))
+        ctx.stroke(wick, with: .color(color), lineWidth: 1)
+        let top = y(max(c[0], c[3])), bottom = y(min(c[0], c[3]))
+        ctx.fill(Path(CGRect(x: x - body / 2, y: top, width: body, height: max(bottom - top, 1))), with: .color(color))
       }
-      ZStack {
-        Path { p in
-          p.move(to: CGPoint(x: 0, y: g.size.height))
-          pts.forEach { p.addLine(to: $0) }
-          p.addLine(to: CGPoint(x: g.size.width, y: g.size.height))
-          p.closeSubpath()
-        }
-        .fill(LinearGradient(colors: [color.opacity(0.3), color.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-        Path { p in p.addLines(pts) }.stroke(color, lineWidth: 1.5)
+      // Đường nét đứt + giá cao / thấp nhất 30 ngày; nhãn đặt ở nến chạm mức đó, sát mép thì neo vào mép
+      for (v, isHigh) in [(hi, true), (lo, false)] {
+        guard let i = bars.firstIndex(where: { (isHigh ? $0[1] : $0[2]) == v }) else { continue }
+        var line = Path()
+        line.move(to: CGPoint(x: 0, y: y(v)))
+        line.addLine(to: CGPoint(x: size.width, y: y(v)))
+        ctx.stroke(line, with: .color(.secondary.opacity(0.6)), style: StrokeStyle(lineWidth: 0.7, dash: [3, 2]))
+        let x = xAt(i)
+        let edge: (UnitPoint, CGFloat) = x < size.width * 0.25 ? (isHigh ? .bottomLeading : .topLeading, 0)
+          : x > size.width * 0.75 ? (isHigh ? .bottomTrailing : .topTrailing, size.width) : (isHigh ? .bottom : .top, x)
+        let label = Text((isHigh ? "30d high " : "30d low ") + fmtPrice(v)).font(.system(size: 9)).foregroundColor(.secondary)
+        ctx.draw(label, at: CGPoint(x: edge.1, y: y(v) + (isHigh ? -1 : 1)), anchor: edge.0)
       }
     }
   }
@@ -799,17 +813,18 @@ struct DetailView: View {
         .font(.system(size: 10)).foregroundStyle(.secondary)
 
       if let candles = d?.candles, candles.count > 1 {
-        Sparkline(values: candles).frame(height: 46).padding(.vertical, 4)
+        CandleChart(candles: candles).frame(height: 96).padding(.vertical, 4)
+        Text("Daily candles (1d, UTC), last \(candles.count) days").font(.system(size: 10)).foregroundStyle(.secondary)
       }
 
       if let err = coin.error ?? model.detailErrors[coin.symbol], d == nil {
         Text(err).font(.system(size: 11)).foregroundColor(.red)
       } else if let d {
-        SectionHeader(title: "Market")
-        Row("24h change", fmtPct(d.change24h), color: trend(d.change24h))
-        Row("24h high", fmtPrice(d.high24h))
-        Row("24h low", fmtPrice(d.low24h))
-        Row("24h volume", compact(d.volume24h))
+        SectionHeader(title: "Market (UTC day)")
+        Row("Day change", fmtPct(d.change), color: trend(d.change))
+        Row("Day high", fmtPrice(d.dayHigh))
+        Row("Day low", fmtPrice(d.dayLow))
+        Row("Day volume", compact(d.dayVolume))
         Row("Market cap", d.marketCap.map { compact($0) + (d.rank.map { "  #\(Int($0))" } ?? "") } ?? "–")
         if model.futures {
           SectionHeader(title: "Futures")

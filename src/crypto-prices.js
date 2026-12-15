@@ -1,6 +1,6 @@
 // Giá coin cho menu bar macOS (src/menubar.js): lấy từ API public (không cần key) của Binance, OKX, Bitget, tính % đổi
-// từ 00:00 UTC. Bấm vào coin thì lấy thêm chi tiết: cao / thấp / khối lượng 24h, mark, index, funding, open interest,
-// tỉ lệ long/short và nến 1h trong 24h. Tên, vốn hoá và logo lấy từ CoinGecko, logo lưu ở .cache/coin-logos.
+// từ 00:00 UTC. Bấm vào coin thì lấy thêm chi tiết: cao / thấp / khối lượng trong ngày (từ 00:00 UTC), mark, index, funding, open interest,
+// tỉ lệ long/short và 30 nến ngày (1d, theo UTC). Tên, vốn hoá và logo lấy từ CoinGecko, logo lưu ở .cache/coin-logos.
 const fs = require("fs");
 const path = require("path");
 const store = require("./store");
@@ -9,6 +9,7 @@ const LOGO_DIR = path.join(store.ROOT, ".cache", "coin-logos");
 const LOGO_TTL = 30 * 24 * 3600e3; // logo gần như không đổi, API public của CoinGecko lại giới hạn lượt gọi
 const INFO_TTL = 10 * 60e3; // vốn hoá, thứ hạng
 const DETAIL_TTL = 4000;
+const CANDLES = 30; // số nến ngày trong biểu đồ chi tiết
 
 async function getJson(url) {
   let res;
@@ -30,6 +31,13 @@ const settle = async (parts) => {
   return Object.fromEntries(keys.map((k, i) => [k, res[i].status === "fulfilled" ? res[i].value : null]));
 };
 const okxData = async (url) => (await getJson(url)).data?.[0];
+// Nến của cả 3 sàn: [thời điểm, open, high, low, close, ...] -> [open, high, low, close]
+const ohlc = (list) => (list || []).map((c) => [1, 2, 3, 4].map((i) => Number(c[i])));
+// Nến cũ trước, mới sau; nến cuối là ngày hôm nay (từ 00:00 UTC). vol: vị trí khối lượng tính theo USDT của sàn
+const daily = (list, vol) => {
+  const t = list?.at(-1);
+  return { candles: ohlc(list), dayHigh: num(t?.[2]), dayLow: num(t?.[3]), dayVolume: num(t?.[vol]) };
+};
 
 const EXCHANGES = {
   binance: {
@@ -46,7 +54,7 @@ const EXCHANGES = {
       const futures = market === "futures";
       const r = await settle({
         t: getJson(`${api}/ticker/24hr?symbol=${s}`),
-        k: getJson(`${api}/klines?symbol=${s}&interval=1h&limit=24`),
+        k: getJson(`${api}/klines?symbol=${s}&interval=1d&limit=${CANDLES}`),
         p: futures && getJson(`${api}/premiumIndex?symbol=${s}`),
         oi: futures && getJson(`${api}/openInterest?symbol=${s}`),
         ls: futures && getJson(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${s}&period=5m&limit=1`),
@@ -56,11 +64,7 @@ const EXCHANGES = {
       const oi = num(r.oi?.openInterest);
       const ls = r.ls?.[0];
       return {
-        change24h: num(r.t.priceChangePercent),
-        high24h: num(r.t.highPrice),
-        low24h: num(r.t.lowPrice),
-        volume24h: num(r.t.quoteVolume),
-        candles: (r.k || []).map((c) => Number(c[4])),
+        ...daily(r.k, 7),
         mark,
         index: num(r.p?.indexPrice),
         fundingRate: num(r.p?.lastFundingRate),
@@ -87,7 +91,7 @@ const EXCHANGES = {
       const api = "https://www.okx.com/api/v5";
       const r = await settle({
         t: okxData(`${api}/market/ticker?instId=${id}`),
-        k: getJson(`${api}/market/candles?instId=${id}&bar=1H&limit=24`),
+        k: getJson(`${api}/market/candles?instId=${id}&bar=1Dutc&limit=${CANDLES}`),
         f: futures && okxData(`${api}/public/funding-rate?instId=${id}`),
         oi: futures && okxData(`${api}/public/open-interest?instType=SWAP&instId=${id}`),
         m: futures && okxData(`${api}/public/mark-price?instType=SWAP&instId=${id}`),
@@ -95,15 +99,9 @@ const EXCHANGES = {
         ls: futures && getJson(`${api}/rubik/stat/contracts/long-short-account-ratio?ccy=${sym}&period=5m`),
       });
       if (!r.t) throw new Error("Not listed");
-      const last = Number(r.t.last);
       const ratio = num(r.ls?.data?.[0]?.[1]);
       return {
-        change24h: pct(last, Number(r.t.open24h)),
-        high24h: num(r.t.high24h),
-        low24h: num(r.t.low24h),
-        // volCcy24h: hợp đồng swap tính theo coin, spot tính theo USDT
-        volume24h: futures && num(r.t.volCcy24h) != null ? num(r.t.volCcy24h) * last : num(r.t.volCcy24h),
-        candles: (r.k?.data || []).map((c) => Number(c[4])).reverse(), // OKX trả nến mới nhất trước
+        ...daily([...(r.k?.data || [])].reverse(), 7), // OKX trả nến mới nhất trước; [7] volCcyQuote (USDT)
         mark: num(r.m?.markPx),
         index: num(r.ix?.idxPx),
         fundingRate: num(r.f?.fundingRate),
@@ -135,8 +133,8 @@ const EXCHANGES = {
       const r = await settle({
         t: futures ? getJson(`${mix}/ticker?symbol=${s}&${pt}`) : getJson(`https://api.bitget.com/api/v2/spot/market/tickers?symbol=${s}`),
         k: futures
-          ? getJson(`${mix}/candles?symbol=${s}&${pt}&granularity=1H&limit=24`)
-          : getJson(`https://api.bitget.com/api/v2/spot/market/candles?symbol=${s}&granularity=1h&limit=24`),
+          ? getJson(`${mix}/candles?symbol=${s}&${pt}&granularity=1Dutc&limit=${CANDLES}`)
+          : getJson(`https://api.bitget.com/api/v2/spot/market/candles?symbol=${s}&granularity=1Dutc&limit=${CANDLES}`),
         ft: futures && getJson(`${mix}/funding-time?symbol=${s}&${pt}`),
         ls: futures && getJson(`${mix}/account-long-short?symbol=${s}&period=5m`),
       });
@@ -146,11 +144,7 @@ const EXCHANGES = {
       const oi = num(t.holdingAmount);
       const ls = r.ls?.data?.at(-1); // dữ liệu cũ trước, mới sau
       return {
-        change24h: num(t.change24h) * 100,
-        high24h: num(t.high24h),
-        low24h: num(t.low24h),
-        volume24h: num(t.quoteVolume),
-        candles: (r.k?.data || []).map((c) => Number(c[4])),
+        ...daily(r.k?.data, 6), // [6] khối lượng USDT
         mark,
         index: num(t.indexPrice),
         fundingRate: futures ? num(t.fundingRate) : null,
