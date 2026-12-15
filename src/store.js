@@ -58,11 +58,12 @@ const DEFAULT_WORKSPACE = {
   themeAuto: false,
   // Giao diện kính (liquid glass): khung trong mờ nổi trên ảnh nền / nền gradient
   glass: false,
-  // Menu bar macOS (menubar.js): giá coin, thời tiết, âm lịch; tắt hết thì app menu bar thoát ngay
+  // Menu bar macOS (menubar.js): giá coin, thời tiết, âm lịch, lịch thể thao; tắt hết thì app menu bar thoát ngay
   coinMenuBar: true,
   weatherMenuBar: false,
   lunarMenuBar: false,
-  menuBarOrder: "coin,weather,lunar", // thứ tự các phần trên menu bar, trái sang phải
+  sportsMenuBar: false,
+  menuBarOrder: "coin,weather,lunar,sports", // thứ tự các phần trên menu bar, trái sang phải
 };
 // Giá coin trên menu bar macOS (sàn, thị trường spot / futures, danh sách mã coin, coin ẩn)
 const CRYPTO_EXCHANGES = ["binance", "okx", "bitget"];
@@ -70,6 +71,10 @@ const CRYPTO_MARKETS = ["spot", "futures"];
 const DEFAULT_CRYPTO = { exchange: "binance", market: "futures", refreshSec: 15, coins: ["BTC", "ETH"], hidden: [] };
 // Thời tiết trên menu bar macOS (weather.js): thành phố đầu danh sách hiện trên menu bar
 const DEFAULT_WEATHER = { refreshMin: 15, cities: [{ name: "Hanoi", country: "Vietnam", lat: 21.0245, lon: 105.84117 }] };
+// Lịch thể thao trên menu bar macOS (sports.js): giải đang theo dõi (trận sắp tới / đang đá hiện trên menu bar)
+const SPORTS_LEAGUES = ["eng.1", "uefa.champions", "uefa.europa", "esp.1", "ita.1", "ger.1", "fra.1", "fifa.world", "lck"];
+const DEFAULT_SPORTS = { refreshMin: 30, leagues: ["eng.1", "uefa.champions", "lck"] };
+const MENUBAR_PARTS = ["coin", "weather", "lunar", "sports"];
 // Thư mục / dự án trên máy SSH: ssh://<id hồ sơ>/đường/dẫn/tuyệt/đối
 const REMOTE_RE = /^ssh:\/\/([^/]+)(\/.*)$/;
 const CURSOR_STYLES = ["bar", "block", "underline"];
@@ -184,7 +189,9 @@ function normalizeWorkspace(raw = {}) {
     else out[key] = String(v ?? def).trim();
   }
   if (!CURSOR_STYLES.includes(out.cursorStyle)) out.cursorStyle = DEFAULT_WORKSPACE.cursorStyle;
-  if (out.menuBarOrder.split(",").sort().join() !== "coin,lunar,weather") out.menuBarOrder = DEFAULT_WORKSPACE.menuBarOrder;
+  // giữ các phần hợp lệ theo thứ tự đã gõ, phần thiếu nối vào cuối
+  const order = [...new Set(out.menuBarOrder.split(",").map((x) => x.trim()).filter((x) => MENUBAR_PARTS.includes(x)))];
+  out.menuBarOrder = [...order, ...MENUBAR_PARTS.filter((x) => !order.includes(x))].join(",");
   if (!PERMISSION_MODES.includes(out.claudePermissionMode)) out.claudePermissionMode = "default";
   out.fontSize = Math.min(32, Math.max(8, out.fontSize));
   out.usageRefreshSec = Math.max(30, out.usageRefreshSec);
@@ -270,6 +277,15 @@ function normalizeWeather(raw) {
   };
 }
 
+function normalizeSports(raw) {
+  const s = raw && typeof raw === "object" ? raw : DEFAULT_SPORTS;
+  const min = Number(s.refreshMin);
+  return {
+    refreshMin: Number.isFinite(min) ? Math.min(360, Math.max(5, Math.round(min))) : DEFAULT_SPORTS.refreshMin,
+    leagues: SPORTS_LEAGUES.filter((id) => Array.isArray(s.leagues) && s.leagues.includes(id)),
+  };
+}
+
 // Mật khẩu DB lưu trong file cấu hình (không commit, quyền 600). Giữ mật khẩu cũ khi form gửi trống.
 function normalizeDatabases(list, previous = []) {
   const ids = new Set();
@@ -308,6 +324,7 @@ function normalizeConfig(raw, previous = cache) {
     databases: normalizeDatabases(raw.databases, previous?.databases),
     crypto: normalizeCrypto(raw.crypto),
     weather: normalizeWeather(raw.weather),
+    sports: normalizeSports(raw.sports),
     projects,
   };
 }
@@ -482,4 +499,5 @@ module.exports = {
   slugify,
   REMOTE_RE,
   DEFAULT_WORKSPACE,
+  SPORTS_LEAGUES,
 };

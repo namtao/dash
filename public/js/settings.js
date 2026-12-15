@@ -43,7 +43,8 @@
       ["coinMenuBar", "Coin prices in the menu bar", "bool", "macOS only. Shows coin prices in the top menu bar while Dash runs; click a coin for funding, open interest and more, and to add, hide or remove coins. Needs Xcode Command Line Tools."],
       ["weatherMenuBar", "Weather in the menu bar", "bool", "macOS only. Shows the temperature of the first city; click for the hourly and 7-day forecast, wind, UV, air quality, sunrise and sunset, and to add or reorder cities. Data from Open-Meteo."],
       ["lunarMenuBar", "Lunar date in the menu bar", "bool", "macOS only. Shows today's Vietnamese lunar date; click for can chi of the hour, day, month and year, solar term, auspicious hours and upcoming holidays. Computed locally."],
-      ["menuBarOrder", "Menu bar order", ["coin,weather,lunar", "coin,lunar,weather", "weather,coin,lunar", "weather,lunar,coin", "lunar,coin,weather", "lunar,weather,coin"], "Left to right. Coins are the coin prices group; parts that are off are skipped."],
+      ["sportsMenuBar", "Sports schedule in the menu bar", "bool", "macOS only. Shows the live or next match of the leagues you follow (Premier League, Champions League, LCK…); click for fixtures by week, live scores, tables and each team's schedule. Data from ESPN and Liquipedia."],
+      ["menuBarOrder", "Menu bar order", "text", "Left to right, comma-separated: coin, weather, lunar, sports. Coins are the coin prices group; parts that are off are skipped, missing ones go last."],
     ]],
     ["Database", [
       ["sqlRowLimit", "Max rows per query", "number", "SELECT results are cut at this many rows."],

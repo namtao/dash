@@ -243,7 +243,12 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 ### Weather and lunar date (macOS menu bar)
 - Weather shows an icon and the current temperature of the first city in your list. Click it for the details: feels like, humidity, wind, gusts, UV, pressure, cloud, visibility, air quality (US AQI, PM2.5), sunrise and sunset, the next 24 hours and a 7-day forecast. In the panel pick a city to view, pin one to show it in the menu bar, remove one, add one by name, or change the refresh interval (default 15 minutes). Data comes from Open-Meteo (no API key). Saved in `projects.json` under `weather`.
 - The lunar date shows the moon phase and the Vietnamese lunar day/month. Click it for can chi of the hour, day, month and year with nạp âm, the solar term, the day star (hoàng đạo / hắc đạo), the clashing age, the 12 two-hour periods (auspicious ones in green) and upcoming holidays. It is computed locally (UTC+7), no network.
-- Turn each one on or off in **Settings → Menu bar**; both are off by default. **Menu bar order** sets the order of coins, weather and lunar date from left to right.
+- Turn each one on or off in **Settings → Menu bar**; both are off by default. **Menu bar order** sets the order of the parts (`coin, weather, lunar, sports`) from left to right.
+
+### Sports schedule (macOS menu bar)
+- Shows the live match of the leagues you follow (score and minute, in red) or the next kickoff. Leagues: Premier League, Champions League, Europa League, La Liga, Serie A, Bundesliga, Ligue 1, World Cup and LCK.
+- Click it for live matches, upcoming fixtures and recent results of followed leagues. Pick a league for its fixtures by week (jumps to the next week with matches) and the table; click a team for its upcoming matches. Tap ☆ to follow or unfollow a league, and pick the refresh interval (default 30 minutes, every minute while a match is live).
+- Football data comes from ESPN's public APIs, LCK from Liquipedia (no API key). Off by default; turn it on in **Settings → Menu bar**. Saved in `projects.json` under `sports`.
 
 ### Database
 - Dash connects only when you open a connection in the tree, pick a database or run a query. Right-click a connection to **Disconnect**.
@@ -325,6 +330,7 @@ You normally don't edit this file by hand, because Dash writes everything you ch
   },
   "crypto": { "exchange": "binance", "market": "futures", "refreshSec": 15, "coins": ["BTC", "ETH"], "hidden": [] },
   "weather": { "refreshMin": 15, "cities": [{ "name": "Hanoi", "country": "Vietnam", "lat": 21.0245, "lon": 105.84117 }] },
+  "sports": { "refreshMin": 30, "leagues": ["eng.1", "uefa.champions", "lck"] },
   "ssh": [{ "id": "web", "label": "Web server", "host": "203.0.113.10", "port": 22, "user": "deploy", "forwards": [{ "local": 15432, "host": "localhost", "remote": 5432 }] }],
   "databases": [{ "id": "local", "name": "local", "type": "postgres", "host": "localhost", "port": 5432, "user": "postgres", "password": "…", "database": "app" }],
   "projects": [
@@ -379,6 +385,7 @@ src/claude.js             Claude Agent SDK sessions and usage limits
 src/crypto-prices.js      coin prices and details (Binance, OKX, Bitget, CoinGecko public APIs)
 src/weather.js            weather forecast and air quality (Open-Meteo public APIs)
 src/lunar.js              Vietnamese lunar calendar (can chi, solar terms, auspicious hours, holidays)
+src/sports.js             football fixtures, tables and live scores (ESPN) and LCK (Liquipedia)
 src/menubar.js            builds and runs the macOS menu bar app (src/menubar/DashBar.swift)
 src/db/                   drivers (postgres, mysql, mssql, sqlite), query/save, backup/restore
 src/python-env.js, src/package-manager.js, src/project-detect.js, src/system-tools.js

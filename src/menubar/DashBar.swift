@@ -1,8 +1,10 @@
-// Menu bar macOS của Dash (giá coin, thời tiết, âm lịch), chạy như process con của Dash (src/menubar.js).
-// stdin: mỗi dòng một JSON từ server ({t: "modules" | "state" | "detail" | "weather" | "lunar" | "error"}); stdout: lệnh gửi
-// lên server ({cmd: "detail" | "config" | "weather" | "weatherAdd" | "refresh"}). Mỗi coin đang hiện là một mục trên menu bar
+// Menu bar macOS của Dash (giá coin, thời tiết, âm lịch, lịch thể thao), chạy như process con của Dash (src/menubar.js).
+// stdin: mỗi dòng một JSON từ server ({t: "modules" | "state" | "detail" | "weather" | "lunar" | "sports" | "sportsData" | "error"});
+// stdout: lệnh gửi lên server ({cmd: "detail" | "config" | "weather" | "weatherAdd" | "lunarMonth" | "lunarDay" | "sportsGet" |
+// "sports" | "refresh"}). Mỗi coin đang hiện là một mục trên menu bar
 // (logo + giá + % đổi từ 00:00 UTC); bấm vào mở bảng chi tiết và danh sách coin để ẩn / hiện, thêm, xoá, đổi sàn.
-// Thời tiết: biểu tượng + nhiệt độ thành phố đầu danh sách; âm lịch: pha trăng + ngày / tháng âm. Mỗi phần bật / tắt
+// Thời tiết: biểu tượng + nhiệt độ thành phố đầu danh sách; âm lịch: pha trăng + ngày / tháng âm; thể thao: trận đang đá
+// (tỉ số, phút) hoặc trận sắp tới của các giải đang theo dõi. Mỗi phần bật / tắt
 // riêng (bản tin "modules"). stdin đóng (Dash tắt) thì thoát.
 import AppKit
 import SwiftUI
@@ -57,6 +59,7 @@ struct Modules: Decodable {
   let coin: Bool
   let weather: Bool
   let lunar: Bool
+  let sports: Bool
 }
 
 struct WeatherNow: Decodable {
@@ -196,6 +199,89 @@ struct LunarMonth: Decodable {
   let days: [LunarCell]
 }
 
+// Lịch thể thao (src/sports.js). score rỗng khi chưa đá; state: pre | in | post | off (hoãn / huỷ)
+struct SportTeam: Decodable {
+  let id: String
+  let abbr: String
+  let name: String
+  let logo: String
+  let score: String
+  var tag: String { abbr.isEmpty ? String(name.prefix(3)).uppercased() : abbr }
+}
+
+struct Match: Decodable, Identifiable {
+  let id: String
+  let t: Double
+  let state: String
+  let detail: String
+  let league: String
+  let lg: String? // id giải, chỉ có trong bản tóm tắt
+  let home: SportTeam
+  let away: SportTeam
+}
+
+struct League: Decodable, Identifiable {
+  let id: String
+  let name: String
+  let short: String
+  let lol: Bool
+  let followed: Bool
+}
+
+struct SportsState: Decodable {
+  let leagues: [League]
+  let refreshMin: Double
+  let bar: Match?
+  let live: [Match]
+  let next: [Match]
+  let recent: [Match]
+  let errors: [String]
+  let fetchedAt: Double
+}
+
+struct TableRow: Decodable, Identifiable {
+  let team: SportTeam
+  let rank: Int
+  let gp: String
+  let w: String
+  let d: String
+  let l: String
+  let gd: String
+  let pts: String
+  let noteColor: String
+  let note: String
+  var id: String { "\(rank)|\(team.id)|\(team.name)" }
+}
+
+struct TableGroup: Decodable, Identifiable {
+  let name: String
+  let rows: [TableRow]
+  var id: String { name }
+}
+
+struct Standings: Decodable {
+  let name: String
+  let season: String
+  let groups: [TableGroup]
+}
+
+struct TeamInfo: Decodable {
+  let id: String
+  let name: String
+  let logo: String
+  let summary: String
+}
+
+// Trả lời cho một yêu cầu sportsGet (key giống key đã gửi)
+struct SportsData: Decodable {
+  let key: String
+  let error: String?
+  let matches: [Match]?
+  let jump: Int?
+  let table: Standings?
+  let team: TeamInfo?
+}
+
 // Bản tin từ server: đọc t trước rồi giải mã phần tương ứng
 struct Head: Decodable {
   let t: String
@@ -216,6 +302,7 @@ struct ModulesMsg: Decodable {
 struct WeatherMsg: Decodable { let weather: WeatherState }
 struct LunarMsg: Decodable { let lunar: Lunar }
 struct LunarMonthMsg: Decodable { let month: LunarMonth }
+struct SportsMsg: Decodable { let sports: SportsState }
 
 func send(_ obj: [String: Any]) {
   guard var d = try? JSONSerialization.data(withJSONObject: obj) else { return }
@@ -261,6 +348,51 @@ func clock(_ ms: Double) -> String {
   let f = DateFormatter()
   f.dateFormat = "HH:mm:ss"
   return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+}
+
+// Giờ / ngày của trận theo giờ máy, chữ tiếng Anh
+func fmtDate(_ ms: Double, _ format: String) -> String {
+  let f = DateFormatter()
+  f.locale = Locale(identifier: "en_US")
+  f.dateFormat = format
+  return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+}
+
+func dayTitle(_ ms: Double) -> String {
+  let d = Date(timeIntervalSince1970: ms / 1000), cal = Calendar.current
+  if cal.isDateInToday(d) { return "Today" }
+  if cal.isDateInTomorrow(d) { return "Tomorrow" }
+  if cal.isDateInYesterday(d) { return "Yesterday" }
+  return fmtDate(ms, "EEE, d/M")
+}
+
+// Giờ ngắn cho menu bar: hôm nay chỉ giờ, trong tuần thêm thứ, xa hơn thì ngày
+func whenShort(_ ms: Double) -> String {
+  let d = Date(timeIntervalSince1970: ms / 1000)
+  if Calendar.current.isDateInToday(d) { return fmtDate(ms, "HH:mm") }
+  return d.timeIntervalSinceNow < 6 * 86400 ? fmtDate(ms, "EEE HH:mm") : fmtDate(ms, "d/M")
+}
+
+struct DayGroup: Identifiable {
+  let day: Date
+  let items: [Match]
+  var id: Date { day }
+}
+
+func byDay(_ list: [Match]) -> [DayGroup] {
+  var out: [DayGroup] = []
+  for m in list {
+    let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: m.t / 1000))
+    if let last = out.last, last.day == day { out[out.count - 1] = DayGroup(day: day, items: last.items + [m]) } else { out.append(DayGroup(day: day, items: [m])) }
+  }
+  return out
+}
+
+func hexColor(_ hex: String) -> Color? {
+  var h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+  if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
+  guard h.count >= 6, let v = UInt64(h.prefix(6), radix: 16) else { return nil }
+  return Color(red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
 }
 
 func fmtTemp(_ t: Double?) -> String { t.map { "\(Int($0.rounded()))°" } ?? "–" }
@@ -422,9 +554,9 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
   @Published var selected: String?
   @Published var message: String?
   @Published var newSymbol = "" // ô thêm coin (swiftc của Command Line Tools không có plugin macro nên không dùng @State)
-  @Published var modules = Modules(coin: false, weather: false, lunar: false)
-  var order = ["coin", "weather", "lunar"] // thứ tự các phần trên menu bar, trái sang phải
-  @Published var mode = "coin" // bảng đang mở: coin, weather, lunar
+  @Published var modules = Modules(coin: false, weather: false, lunar: false, sports: false)
+  var order = ["coin", "weather", "lunar", "sports"] // thứ tự các phần trên menu bar, trái sang phải
+  @Published var mode = "coin" // bảng đang mở: coin, weather, lunar, sports
   @Published var weather: WeatherState?
   @Published var weatherMessage: String?
   @Published var city: String? // thành phố đang xem trong bảng (id)
@@ -432,6 +564,13 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
   @Published var lunar: Lunar? // hôm nay
   @Published var lunarPick: Lunar? // ngày đang xem trong lưới tháng (nil = hôm nay)
   @Published var lunarMonth: LunarMonth?
+  @Published var sports: SportsState?
+  @Published var sportsMessage: String?
+  @Published var sportsView = "follow" // "follow" (các giải đang theo dõi) hoặc id giải
+  @Published var sportsTab = "fix" // fix (lịch theo tuần) | table (bảng xếp hạng)
+  @Published var sportsWeek = 0 // tuần đang xem, 0 = tuần này
+  @Published var sportsTeam: String? // id đội đang xem lịch (ESPN)
+  @Published var sportsData: [String: SportsData] = [:] // trả lời sportsGet theo key
 
   var futures: Bool { state?.market != "spot" }
   func coin(_ s: String) -> Coin? { state?.coins.first { $0.symbol == s } }
@@ -522,6 +661,52 @@ func trend(_ c: Double?) -> Color { (c ?? 0) >= 0 ? Color(nsColor: .systemGreen)
     lunarPick = nil
     let c = Calendar.current.dateComponents([.year, .month], from: Date())
     showMonth(c.year ?? 2000, c.month ?? 1)
+  }
+
+  // ---------- thể thao ----------
+  func league(_ id: String?) -> League? { sports?.leagues.first { $0.id == id } }
+
+  // Yêu cầu ứng với màn đang xem (nil: màn "Following" dùng bản tóm tắt sẵn có)
+  var sportsKey: String? {
+    if let t = sportsTeam { return "team|\(t)" }
+    guard let lg = league(sportsView) else { return nil }
+    if lg.lol { return "fix|\(lg.id)|0" }
+    return sportsTab == "table" ? "table|\(lg.id)" : "fix|\(lg.id)|\(sportsWeek)"
+  }
+
+  // Đã có (và không lỗi) thì dùng lại; force khi mở bảng / bấm làm mới
+  func loadSports(force: Bool = false) {
+    guard let k = sportsKey else { return }
+    if force || sportsData[k] == nil || sportsData[k]?.error != nil { send(["cmd": "sportsGet", "key": k]) }
+  }
+
+  func showLeague(_ id: String) {
+    sportsView = id
+    sportsTeam = nil
+    sportsWeek = 0
+    loadSports()
+  }
+
+  func stepWeek(_ by: Int) {
+    sportsWeek += by
+    loadSports()
+  }
+
+  func openTeam(_ t: SportTeam) {
+    guard !t.id.isEmpty, Int(t.id) != nil else { return } // đội LCK không có lịch riêng
+    sportsTeam = t.id
+    loadSports()
+  }
+
+  func sportsConfig(_ patch: [String: Any]) {
+    sportsMessage = nil
+    send(["cmd": "sports", "patch": patch])
+  }
+
+  func toggleFollow(_ lg: League) {
+    guard let s = sports else { return }
+    let ids = s.leagues.filter(\.followed).map(\.id)
+    sportsConfig(["leagues": lg.followed ? ids.filter { $0 != lg.id } : ids + [lg.id]])
   }
 }
 
@@ -1016,12 +1201,336 @@ struct MonthGrid: View {
   }
 }
 
+// ---------- bảng thể thao ----------
+struct TeamLogo: View {
+  let url: String
+  var size: CGFloat = 16
+  var body: some View {
+    AsyncImage(url: URL(string: url)) { img in
+      img.resizable().scaledToFit()
+    } placeholder: {
+      Circle().fill(Color.secondary.opacity(0.15))
+    }
+    .frame(width: size, height: size)
+  }
+}
+
+// Một trận: giờ / phút đang đá bên trái, đội nhà - tỉ số - đội khách. Bấm tên đội (bóng đá) mở lịch của đội đó.
+struct MatchRow: View {
+  @ObservedObject var model: Model
+  let m: Match
+  var caption: String? = nil
+
+  var body: some View {
+    HStack(spacing: 6) {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(status).font(.system(size: 10, weight: m.state == "in" ? .bold : .regular))
+          .foregroundColor(m.state == "in" ? .red : .secondary).lineLimit(1)
+        if let c = caption { Text(c).font(.system(size: 8.5)).foregroundStyle(.secondary).lineLimit(1) }
+      }
+      .frame(width: 50, alignment: .leading)
+      side(m.home, home: true)
+      score.frame(width: 40)
+      side(m.away, home: false)
+    }
+    .padding(.vertical, 2)
+    .help("\(m.home.name) vs \(m.away.name)\n\(m.league.isEmpty ? (model.league(m.lg)?.name ?? "") : m.league) · \(fmtDate(m.t, "EEE d MMM, HH:mm"))\(m.detail.isEmpty ? "" : " · " + m.detail)")
+  }
+
+  private var status: String {
+    switch m.state {
+    case "in": return m.detail.isEmpty ? "LIVE" : m.detail
+    case "post": return m.detail.count <= 6 && !m.detail.isEmpty ? m.detail : "FT"
+    case "off": return "Postp."
+    default: return fmtDate(m.t, "HH:mm")
+    }
+  }
+
+  @ViewBuilder private var score: some View {
+    if m.state == "pre" || m.state == "off" || (m.home.score.isEmpty && m.away.score.isEmpty) {
+      Text("vs").font(.system(size: 10)).foregroundStyle(.secondary)
+    } else {
+      Text("\(m.home.score) - \(m.away.score)").font(.system(size: 12, weight: .semibold)).monospacedDigit()
+        .foregroundColor(m.state == "in" ? .red : .primary)
+    }
+  }
+
+  private func won(_ t: SportTeam, _ o: SportTeam) -> Bool {
+    m.state == "post" && (Double(t.score) ?? 0) > (Double(o.score) ?? 0)
+  }
+
+  private func side(_ t: SportTeam, home: Bool) -> some View {
+    let name = Text(t.name).font(.system(size: 11, weight: won(t, home ? m.away : m.home) ? .bold : .regular)).lineLimit(1).truncationMode(.tail)
+    return HStack(spacing: 4) {
+      if home {
+        Spacer(minLength: 0)
+        name
+        TeamLogo(url: t.logo)
+      } else {
+        TeamLogo(url: t.logo)
+        name
+        Spacer(minLength: 0)
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .contentShape(Rectangle())
+    .onTapGesture { model.openTeam(t) }
+  }
+}
+
+struct SportsPanel: View {
+  @ObservedObject var model: Model
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let s = model.sports {
+        chips(s)
+        if model.sportsTeam != nil {
+          teamView()
+        } else if let lg = model.league(model.sportsView) {
+          leagueView(lg)
+        } else {
+          followView(s)
+        }
+      } else if let e = model.sportsMessage {
+        Text(e).font(.system(size: 11)).foregroundColor(.red)
+      } else {
+        loading("Loading matches…")
+      }
+      footer()
+    }
+    .padding(14)
+    .frame(width: 370)
+  }
+
+  private func loading(_ text: String) -> some View {
+    HStack(spacing: 6) {
+      ProgressView().controlSize(.small)
+      Text(text).font(.system(size: 11)).foregroundStyle(.secondary)
+    }
+  }
+
+  // Following + từng giải (giải đang theo dõi có sao)
+  private func chips(_ s: SportsState) -> some View {
+    let all = [("follow", "Following", false)] + s.leagues.map { ($0.id, $0.short, $0.followed) }
+    return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 5), spacing: 4) {
+      ForEach(all, id: \.0) { item in
+        let on = model.sportsView == item.0
+        Button { model.showLeague(item.0) } label: {
+          HStack(spacing: 2) {
+            if item.2 { Image(systemName: "star.fill").font(.system(size: 7)).foregroundColor(.yellow) }
+            Text(item.1).font(.system(size: 10, weight: on ? .semibold : .regular)).lineLimit(1)
+          }
+          .frame(maxWidth: .infinity).padding(.vertical, 3)
+          .background(RoundedRectangle(cornerRadius: 5).fill(on ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.08)))
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+      }
+    }
+  }
+
+  private func errorText(_ e: String) -> some View {
+    Text(e).font(.system(size: 11)).foregroundColor(.red).fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func caption(_ m: Match) -> String? {
+    guard let lg = model.league(m.lg) else { return m.league.isEmpty ? nil : m.league }
+    return lg.short
+  }
+
+  @ViewBuilder private func matchList(_ list: [Match], captions: Bool) -> some View {
+    ForEach(byDay(list)) { g in
+      Text(dayTitle(g.items[0].t)).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 2)
+      ForEach(g.items) { m in MatchRow(model: model, m: m, caption: captions ? caption(m) : nil) }
+    }
+  }
+
+  private func followView(_ s: SportsState) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 4) {
+        if !s.leagues.contains(where: \.followed) {
+          Text("Not following any league. Pick one above and tap ☆ Follow.").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        ForEach(s.errors, id: \.self) { errorText($0) }
+        if !s.live.isEmpty {
+          SectionHeader(title: "Live")
+          ForEach(s.live) { m in MatchRow(model: model, m: m, caption: caption(m)) }
+        }
+        if !s.next.isEmpty {
+          SectionHeader(title: "Upcoming")
+          matchList(s.next, captions: true)
+        }
+        if !s.recent.isEmpty {
+          SectionHeader(title: "Results")
+          matchList(Array(s.recent.reversed()), captions: true)
+        }
+      }
+      .padding(.trailing, 10)
+    }
+    .frame(height: 420)
+  }
+
+  @ViewBuilder private func leagueView(_ lg: League) -> some View {
+    HStack(spacing: 8) {
+      Text(lg.name).font(.system(size: 14, weight: .bold))
+      Spacer()
+      Button { model.toggleFollow(lg) } label: {
+        Label(lg.followed ? "Following" : "Follow", systemImage: lg.followed ? "star.fill" : "star")
+      }
+      .controlSize(.small).help(lg.followed ? "Stop following (hide from the menu bar)" : "Show this league's matches in the menu bar")
+    }
+    if !lg.lol {
+      HStack {
+        Picker("", selection: Binding(get: { model.sportsTab }, set: { model.sportsTab = $0; model.loadSports() })) {
+          Text("Fixtures").tag("fix")
+          Text("Table").tag("table")
+        }
+        .pickerStyle(.segmented).labelsHidden().frame(width: 150).controlSize(.small)
+        Spacer()
+        if model.sportsTab == "fix" { weekNav() }
+      }
+    }
+    let data = model.sportsKey.flatMap { model.sportsData[$0] }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 4) {
+        if let d = data {
+          if let e = d.error {
+            errorText(e)
+          } else if let t = d.table {
+            table(t)
+          } else if let list = d.matches {
+            if list.isEmpty { Text("No matches this week.").font(.system(size: 11)).foregroundStyle(.secondary) }
+            matchList(list, captions: false)
+          }
+        } else {
+          loading("Loading…")
+        }
+      }
+      .padding(.trailing, 10)
+    }
+    .frame(height: 400)
+  }
+
+  private func weekNav() -> some View {
+    let cal = Calendar.current
+    let start = cal.date(byAdding: .day, value: 7 * model.sportsWeek, to: cal.startOfDay(for: Date())) ?? Date()
+    let ms = start.timeIntervalSince1970 * 1000
+    let label = model.sportsWeek == 0 ? "Next 7 days" : "\(fmtDate(ms, "d MMM")) – \(fmtDate(ms + 6 * 864e5, "d MMM"))"
+    return HStack(spacing: 4) {
+      Button { model.stepWeek(-1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless).disabled(model.sportsWeek <= -52)
+      Text(label).font(.system(size: 11)).monospacedDigit().frame(minWidth: 96)
+        .onTapGesture { if model.sportsWeek != 0 { model.sportsWeek = 0; model.loadSports() } }
+        .help("Click to go back to this week")
+      Button { model.stepWeek(1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.borderless).disabled(model.sportsWeek >= 52)
+    }
+  }
+
+  private func table(_ st: Standings) -> some View {
+    let notes = st.groups.flatMap(\.rows).reduce(into: [(String, String)]()) { acc, r in
+      if !r.note.isEmpty && !acc.contains(where: { $0.0 == r.note }) { acc.append((r.note, r.noteColor)) }
+    }
+    return VStack(alignment: .leading, spacing: 2) {
+      if !st.season.isEmpty { Text(st.season).font(.system(size: 10)).foregroundStyle(.secondary) }
+      ForEach(st.groups) { g in
+        if st.groups.count > 1 { SectionHeader(title: g.name) }
+        tableLine("#", nil, "Team", ["P", "W", "D", "L", "GD", "Pts"], header: true)
+        ForEach(g.rows) { r in
+          tableLine("\(r.rank)", r, r.team.name, [r.gp, r.w, r.d, r.l, r.gd, r.pts], header: false)
+            .onTapGesture { model.openTeam(r.team) }
+            .help(r.note)
+        }
+      }
+      if !notes.isEmpty {
+        VStack(alignment: .leading, spacing: 2) {
+          ForEach(notes, id: \.0) { n in
+            HStack(spacing: 5) {
+              RoundedRectangle(cornerRadius: 1).fill(hexColor(n.1) ?? .secondary).frame(width: 8, height: 8)
+              Text(n.0).font(.system(size: 9.5)).foregroundStyle(.secondary)
+            }
+          }
+        }
+        .padding(.top, 6)
+      }
+    }
+  }
+
+  private func tableLine(_ rank: String, _ r: TableRow?, _ name: String, _ cols: [String], header: Bool) -> some View {
+    HStack(spacing: 4) {
+      RoundedRectangle(cornerRadius: 1).fill(r.flatMap { hexColor($0.noteColor) } ?? .clear).frame(width: 3, height: 14)
+      Text(rank).frame(width: 18, alignment: .trailing)
+      if let r { TeamLogo(url: r.team.logo, size: 14) } else { Color.clear.frame(width: 14, height: 1) }
+      Text(name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+      ForEach(Array(cols.enumerated()), id: \.offset) { i, c in
+        Text(c).frame(width: i >= 4 ? 28 : 20, alignment: .trailing).fontWeight(i == 5 && !header ? .semibold : nil)
+      }
+    }
+    .font(.system(size: header ? 9.5 : 11)).monospacedDigit()
+    .foregroundStyle(header ? .secondary : .primary)
+    .padding(.vertical, 1)
+    .contentShape(Rectangle())
+  }
+
+  @ViewBuilder private func teamView() -> some View {
+    let data = model.sportsKey.flatMap { model.sportsData[$0] }
+    HStack(spacing: 8) {
+      Button { model.sportsTeam = nil } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless).help("Back")
+      if let t = data?.team {
+        TeamLogo(url: t.logo, size: 28)
+        VStack(alignment: .leading, spacing: 1) {
+          Text(t.name).font(.system(size: 14, weight: .bold))
+          if !t.summary.isEmpty { Text(t.summary).font(.system(size: 10)).foregroundStyle(.secondary) }
+        }
+      }
+      Spacer()
+    }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 4) {
+        if let d = data {
+          if let e = d.error {
+            errorText(e)
+          } else if let list = d.matches {
+            if list.isEmpty { Text("No upcoming matches.").font(.system(size: 11)).foregroundStyle(.secondary) }
+            matchList(list, captions: true)
+          }
+        } else {
+          loading("Loading…")
+        }
+      }
+      .padding(.trailing, 10)
+    }
+    .frame(height: 400)
+  }
+
+  private func footer() -> some View {
+    HStack {
+      Text(model.sportsMessage ?? "Updated \(model.sports.map { clock($0.fetchedAt) } ?? "–") · ESPN, Liquipedia")
+        .font(.system(size: 10)).foregroundColor(model.sportsMessage == nil ? .secondary : .red).lineLimit(2)
+      Spacer()
+      if let s = model.sports {
+        let intervals = Array(Set([5, 10, 15, 30, 60, 120, Int(s.refreshMin)])).sorted()
+        Picker("", selection: Binding(get: { Int(s.refreshMin) }, set: { model.sportsConfig(["refreshMin": $0]) })) {
+          ForEach(intervals, id: \.self) { Text($0 < 60 ? "\($0)m" : "\($0 / 60)h").tag($0) }
+        }
+        .labelsHidden().frame(width: 58).controlSize(.small).help("Refresh interval (every minute while a match is live)")
+      }
+      Button {
+        model.sportsMessage = nil
+        send(["cmd": "refresh", "module": "sports"])
+        model.loadSports(force: true)
+      } label: { Image(systemName: "arrow.clockwise") }
+        .buttonStyle(.borderless).help("Refresh now")
+    }
+  }
+}
+
 struct RootView: View {
   @ObservedObject var model: Model
   var body: some View {
     switch model.mode {
     case "weather": WeatherPanel(model: model)
     case "lunar": LunarPanel(model: model)
+    case "sports": SportsPanel(model: model)
     default: CoinPanel(model: model)
     }
   }
@@ -1048,7 +1557,7 @@ struct RootView: View {
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   let model = Model()
   let popover = NSPopover()
-  var items: [String: NSStatusItem] = [:] // mọi mục trên menu bar: mã coin (hoặc "_"), "weather", "lunar"
+  var items: [String: NSStatusItem] = [:] // mọi mục trên menu bar: mã coin (hoặc "_"), "weather", "lunar", "sports"
   var order: [String] = []
   var timer: Timer?
   var lastClose = (key: "", at: Date.distantPast)
@@ -1073,6 +1582,21 @@ struct RootView: View {
       if !m.modules.coin { model.state = nil }
       if !m.modules.weather { model.weather = nil; model.weatherMessage = nil }
       if !m.modules.lunar { model.lunar = nil; model.lunarPick = nil; model.lunarMonth = nil }
+      if !m.modules.sports { model.sports = nil; model.sportsMessage = nil; model.sportsData = [:] }
+    case "sports":
+      guard let s = try? dec.decode(SportsMsg.self, from: data) else { return }
+      model.sports = s.sports
+      model.sportsMessage = nil
+    case "sportsData":
+      guard let d = try? dec.decode(SportsData.self, from: data) else { return }
+      let fresh = model.sportsData[d.key] == nil
+      model.sportsData[d.key] = d
+      // tuần này hết trận: lần đầu mở thì nhảy tới tuần có trận gần nhất
+      if fresh, let j = d.jump, j > 0, d.key == model.sportsKey {
+        model.sportsWeek = j
+        model.loadSports()
+      }
+      return
     case "weather":
       guard let w = try? dec.decode(WeatherMsg.self, from: data) else { return }
       model.weather = w.weather
@@ -1104,7 +1628,11 @@ struct RootView: View {
       }
       return
     case "error":
-      if msg.module == "weather" { model.weatherMessage = msg.message } else { model.message = msg.message }
+      switch msg.module {
+      case "weather": model.weatherMessage = msg.message
+      case "sports": model.sportsMessage = msg.message
+      default: model.message = msg.message
+      }
     default:
       return
     }
@@ -1136,6 +1664,7 @@ struct RootView: View {
       case "coin": return coinKeys
       case "weather": return m.weather && (model.weather != nil || model.weatherMessage != nil) ? ["weather"] : []
       case "lunar": return m.lunar && model.lunar != nil ? ["lunar"] : []
+      case "sports": return m.sports && (model.sports != nil || model.sportsMessage != nil) ? ["sports"] : []
       default: return []
       }
     }
@@ -1153,6 +1682,31 @@ struct RootView: View {
     renderCoins()
     renderWeather()
     renderLunar()
+    renderSports()
+  }
+
+  // Trận đang đá: tỉ số + phút (đỏ); không thì trận sắp tới gần nhất + giờ
+  func renderSports() {
+    guard let b = items["sports"]?.button else { return }
+    let m = model.sports?.bar
+    let lol = model.league(m?.lg)?.lol ?? false
+    let img = NSImage(systemSymbolName: lol ? "gamecontroller" : "soccerball", accessibilityDescription: "Sports")
+    img?.isTemplate = true
+    b.image = img
+    guard let m else {
+      b.title = model.sportsMessage == nil ? "" : " ?"
+      b.toolTip = model.sportsMessage ?? "No upcoming matches"
+      return
+    }
+    if m.state == "in" {
+      let text = " \(m.home.tag) \(m.home.score)-\(m.away.score) \(m.away.tag) \(m.detail.isEmpty ? "LIVE" : m.detail)"
+      b.attributedTitle = NSAttributedString(string: text, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+                                                                        .foregroundColor: NSColor.systemRed])
+    } else {
+      b.title = " \(m.home.tag)–\(m.away.tag) \(whenShort(m.t))"
+    }
+    let lg = model.league(m.lg)?.name ?? m.league
+    b.toolTip = "\(m.home.name) vs \(m.away.name)\n\(lg) · \(fmtDate(m.t, "EEE d MMM, HH:mm"))" + (model.sportsMessage.map { "\n\($0)" } ?? "")
   }
 
   func renderWeather() {
@@ -1196,18 +1750,19 @@ struct RootView: View {
       return
     }
     if lastClose.key == key && Date().timeIntervalSince(lastClose.at) < 0.3 { return }
-    if key != "_" && key != "weather" && key != "lunar" { model.selected = key }
+    if !["_", "weather", "lunar", "sports"].contains(key) { model.selected = key }
     show(from: sender, key: key)
   }
 
   func show(from button: NSStatusBarButton, key: String) {
     lastClose.key = key
-    model.mode = key == "weather" || key == "lunar" ? key : "coin"
+    model.mode = ["weather", "lunar", "sports"].contains(key) ? key : "coin"
     NSApp.activate(ignoringOtherApps: true)
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     popover.contentViewController?.view.window?.makeKey()
     timer?.invalidate()
     if model.mode == "lunar" { model.lunarToday() } // mở bảng âm lịch luôn về hôm nay
+    if model.mode == "sports" { model.loadSports(force: true) }
     guard model.mode == "coin" else { return }
     model.requestDetail()
     let every = max(5, model.state?.refreshSec ?? 15)
