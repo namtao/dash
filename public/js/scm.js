@@ -118,7 +118,7 @@
       .map((c) => {
         const files = commitOpen.get(c.hash);
         return `<div class="log-row" data-hash="${c.hash}" title="${esc(c.subject)}\n${esc(c.author)} · ${new Date(c.date).toLocaleString("en-GB")}">
-          <span class="twisty">${files ? "▾" : "▸"}</span><span class="log-subj">${esc(c.subject)}</span>${c.refs ? `<span class="log-refs">${esc(c.refs.replace("HEAD -> ", ""))}</span>` : ""}<span class="log-meta">${esc(c.short)}</span></div>
+          <span class="twisty">${files ? "▾" : "▸"}</span><span class="log-subj">${esc(c.subject)}</span>${c.refs ? `<span class="log-refs">${esc(c.refs.replace("HEAD -> ", ""))}</span>` : ""}<span class="log-meta">${esc(c.short)}</span><button class="icon log-more" data-scm="log-menu" title="More actions">⋯</button></div>
           ${files ? files.map((f) => `<div class="scm-row sub" data-commit="${c.hash}" data-path="${esc(f.path)}">${W.fileIcon(f.path)}<span class="fname">${esc(W.base(f.path))}</span><span class="fdir">${esc(f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "")}</span><span class="scm-st st-${STATUS_CLS[f.status] || "mod"}">${esc(f.status)}</span></div>`).join("") : ""}`;
       })
       .join("");
@@ -207,20 +207,68 @@
     W.emit("git:changed");
   }
 
+  const DELETE = "\0delete";
+  const afterBranch = () => {
+    log = null;
+    refresh();
+    W.emit("git:changed");
+  };
+
   async function checkout() {
     const list = await api("GET", `/api/git/branches?dir=${encodeURIComponent(W.folder)}`).catch(() => []);
     const name = await W.quickPick(
-      list.map((b) => ({ label: b.name, detail: b.current ? "current" : "", value: b.name })),
+      [
+        ...list.map((b) => ({ label: b.name, detail: b.current ? "current" : "", value: b.name })),
+        ...(list.some((b) => !b.current) ? [{ label: "Delete a branch…", detail: "local or remote", value: DELETE }] : []),
+      ],
       { placeholder: "Switch branch (type a new name to create it)", allowCustom: true }
     );
     if (!name) return;
+    if (name === DELETE) return deleteBranch(list);
     const exists = list.some((b) => b.name === name);
-    if (await guarded(() => api("POST", "/api/git/checkout", { dir: W.folder, branch: name, create: !exists }), `On ${name}`)) {
-      log = null;
-      refresh();
-      W.emit("git:changed");
-    }
+    if (await guarded(() => api("POST", "/api/git/checkout", { dir: W.folder, branch: name, create: !exists }), `On ${name}`)) afterBranch();
   }
+
+  // Xoá nhánh: chọn nhánh (trừ nhánh đang đứng), rồi chọn xoá local, remote hay cả hai nếu có cả hai phía
+  async function deleteBranch(list) {
+    const picked = await W.quickPick(
+      list.filter((b) => !b.current).map((b) => ({ label: b.name, detail: b.remote ? "remote" : "local", value: b.name })),
+      { placeholder: "Delete branch" }
+    );
+    if (!picked) return;
+    const tail = (n) => n.slice(n.indexOf("/") + 1);
+    const b = list.find((x) => x.name === picked);
+    const localName = b.remote ? tail(picked) : picked;
+    const local = list.find((x) => !x.remote && x.name === localName);
+    const remoteRef = b.remote ? picked : list.find((x) => x.remote && tail(x.name) === picked)?.name;
+    const canLocal = Boolean(local && !local.current);
+    const buttons = [{ id: "cancel", label: "Cancel" }];
+    if (canLocal && remoteRef) buttons.push({ id: "both", label: "Local & remote", cls: "danger" });
+    if (remoteRef) buttons.push({ id: "remote", label: `Remote only`, cls: "danger" });
+    if (canLocal) buttons.push({ id: "local", label: "Local only", cls: "danger" });
+    const where = [canLocal && `local: ${localName}`, remoteRef && `remote: ${remoteRef}`].filter(Boolean).join("\n");
+    const choice = await askDialog({ title: "Delete branch", message: `Delete branch ${localName}?`, detail: where, buttons });
+    if (choice === "cancel") return;
+    const body = { dir: W.folder, branch: choice === "local" ? localName : remoteRef, local: choice !== "remote", remote: choice !== "local" };
+    try {
+      await api("POST", "/api/git/delete-branch", body);
+    } catch (e) {
+      if (!/not fully merged/i.test(e.message)) return toast(e.message, "error");
+      if (!(await confirmDialog(`Branch ${localName} has commits that are not merged. Delete it anyway?\nThose commits may be lost.`, { title: "Delete branch", ok: "Delete anyway", danger: true }))) return;
+      if (!(await guarded(() => api("POST", "/api/git/delete-branch", { ...body, force: true })))) return;
+    }
+    toast(`Deleted ${choice === "both" ? "local & remote" : choice} branch ${localName}`, "ok");
+    afterBranch();
+  }
+
+  // Tạo nhánh mới từ một commit trong lịch sử và chuyển sang nhánh đó
+  async function branchFrom(hash) {
+    const name = (await W.prompt(`New branch from ${hash.slice(0, 7)}`, "", { label: "Branch name" }))?.trim();
+    if (!name) return;
+    if (await guarded(() => api("POST", "/api/git/branch-from", { dir: W.folder, name, hash }), `On ${name}`)) afterBranch();
+  }
+
+  const commitMenu = (e, hash) => W.menu(e, [{ label: "Create branch from here…", run: () => branchFrom(hash) }]);
 
   function mount(body, actions) {
     root = body;
@@ -272,6 +320,7 @@
         if (["pull", "push", "fetch"].includes(a)) return sync(a);
         if (a === "refresh") return refresh();
         if (a === "checkout") return checkout();
+        if (a === "log-menu") return commitMenu(e, logRow.dataset.hash);
         if (a === "toggle-log") {
           showLog = !showLog;
           store.set("scmLog", showLog);
@@ -295,6 +344,8 @@
     actions.addEventListener("click", onClick);
     body.addEventListener("click", onClick);
     body.addEventListener("contextmenu", (e) => {
+      const logRow = e.target.closest(".log-row");
+      if (logRow) return commitMenu(e, logRow.dataset.hash);
       const row = e.target.closest(".scm-row:not(.sub)");
       if (!row) return;
       const p = row.dataset.path;

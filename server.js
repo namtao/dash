@@ -441,6 +441,8 @@ route("POST", "/api/git/:action", async (req, { action }) => {
   if (action === "discard") return git.discard(b.dir, b.paths);
   if (action === "commit") return git.commit(b.dir, b.message, { amend: b.amend, all: b.all });
   if (action === "checkout") return git.checkout(b.dir, b.branch, b.create);
+  if (action === "branch-from") return git.branchFrom(b.dir, b.name, b.hash);
+  if (action === "delete-branch") return git.deleteBranch(b.dir, b.branch, { local: b.local === true, remote: b.remote === true, force: b.force === true });
   if (["pull", "push", "fetch"].includes(action)) return git.sync(b.dir, action);
   throw httpError(404, "Unknown git action");
 });

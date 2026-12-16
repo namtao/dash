@@ -224,15 +224,49 @@ async function commitFiles(dir, hash) {
 
 async function branches(dir) {
   const top = await root(dir);
-  const r = await git(top, ["branch", "-a", "--format=%(refname:short)\x1f%(HEAD)"]);
+  const r = await git(top, ["branch", "-a", "--format=%(refname:short)\x1f%(HEAD)\x1f%(refname)"]);
   return r.stdout
     .split("\n")
     .filter(Boolean)
     .map((l) => {
-      const [name, head] = l.split("\x1f");
-      return { name, current: head === "*" };
+      const [name, head, ref] = l.split("\x1f");
+      return { name, current: head === "*", remote: ref.startsWith("refs/remotes/") };
     })
-    .filter((b) => b.name !== "origin");
+    .filter((b) => !b.remote || (b.name.includes("/") && !b.name.endsWith("/HEAD")));
+}
+
+// Tên nhánh hợp lệ và không bắt đầu bằng "-" (tránh git hiểu thành tuỳ chọn)
+const BRANCH_RE = /^(?!-)[\w./-]+$/;
+const badBranch = () => Object.assign(new Error("Invalid branch name"), { status: 400 });
+
+// Tạo nhánh mới từ một commit rồi chuyển sang nhánh đó
+async function branchFrom(dir, name, hash) {
+  const top = await root(dir);
+  if (!BRANCH_RE.test(name || "")) throw badBranch();
+  if (!/^[0-9a-f]{4,40}$/i.test(hash || "")) throw Object.assign(new Error("Invalid commit"), { status: 400 });
+  const r = await git(top, ["checkout", "-b", name, hash]);
+  return { ok: true, output: (r.stdout + r.stderr).trim() };
+}
+
+// Xoá nhánh local và/hoặc nhánh trên remote. branch là tên local ("feat") hoặc remote ("origin/feat");
+// xoá remote thì phải là tên remote, phần sau "<remote>/" là tên nhánh local cùng tên.
+// force: xoá cả nhánh local chưa merge (-D); không force thì git báo "not fully merged" để giao diện hỏi lại.
+async function deleteBranch(dir, branch, { local = false, remote: onRemote = false, force = false } = {}) {
+  const top = await root(dir);
+  if (!BRANCH_RE.test(branch || "")) throw badBranch();
+  const remotes = (await git(top, ["remote"])).stdout.split("\n").filter(Boolean);
+  const rm = remotes.find((r) => branch.startsWith(`${r}/`));
+  const name = rm ? branch.slice(rm.length + 1) : branch;
+  const out = [];
+  if (local) {
+    out.push((await git(top, ["branch", force ? "-D" : "-d", "--", name])).stdout.trim());
+  }
+  if (onRemote) {
+    if (!rm) throw Object.assign(new Error("Give the remote branch (e.g. origin/name)"), { status: 400 });
+    const r = await git(top, ["push", rm, "--delete", name], { timeout: 120000 });
+    out.push((r.stdout + r.stderr).trim());
+  }
+  return { ok: true, output: out.filter(Boolean).join("\n") };
 }
 
 async function checkout(dir, branch, create = false) {
@@ -251,4 +285,4 @@ async function summary(dir) {
 
 module.exports = {
   summary,
-  diffForMessage, status, diffPair, stage, unstage, discard, commit, sync, log, commitFiles, branches, checkout, root };
+  diffForMessage, status, diffPair, stage, unstage, discard, commit, sync, log, commitFiles, branches, checkout, branchFrom, deleteBranch, root };

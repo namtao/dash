@@ -400,6 +400,9 @@ html.m .fm-hint { display: none; }
 .log-subj { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .log-refs { font: 10.5px var(--mono); color: var(--violet-text); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .log-meta { font: 11px var(--mono); color: var(--faint); }
+.log-row .log-more { display: none; }
+.log-row:hover .log-more { display: inline-flex; }
+@media (hover: none) { .log-row .log-more { display: inline-flex; } }
 
 /* ---------- editor code / diff ---------- */
 .code-host { display: flex; flex-direction: column; overflow: hidden; }
