@@ -916,6 +916,7 @@ const W = (() => {
         window.require.config({ paths: { vs: "/vendor/monaco/vs" } });
         window.require(["vs/editor/editor.main"], () => {
           defineThemes(window.monaco);
+          W.setupPython?.(window.monaco);
           resolve(window.monaco);
         }, reject);
       };
@@ -923,7 +924,7 @@ const W = (() => {
       document.head.append(s);
     }));
 
-  // One Dark Pro cho Monaco (cùng bảng màu với WezTerm/VS Code đang dùng)
+  // One Dark Pro Darker cho Monaco (cùng bảng màu với WezTerm/VS Code đang dùng)
   function defineThemes(monaco) {
     const c = { fg: "abb2bf", red: "e06c75", green: "98c379", yellow: "e5c07b", blue: "61afef", purple: "c678dd", cyan: "56b6c2", orange: "d19a66", comment: "7f848e", gray: "5c6370" };
     const themes = {};
@@ -960,29 +961,43 @@ const W = (() => {
         { token: "string.key.json", foreground: c.red },
         { token: "string.value.json", foreground: c.green },
         { token: "function", foreground: c.blue },
+        // Python (python-lang.js): mỗi loại tên một màu như One Dark Pro
+        { token: "entity.name.function", foreground: c.blue },
+        { token: "function.call", foreground: c.blue },
+        { token: "entity.name.type", foreground: c.yellow },
+        { token: "support.function", foreground: c.cyan },
+        { token: "support.type", foreground: c.yellow },
+        { token: "namespace", foreground: c.cyan },
+        { token: "decorator", foreground: c.blue, fontStyle: "italic" },
+        { token: "variable.language", foreground: c.red, fontStyle: "italic" },
+        { token: "variable.parameter", foreground: c.orange, fontStyle: "italic" },
+        { token: "variable.property", foreground: c.red },
+        { token: "constant.language", foreground: c.orange },
+        { token: "string.escape", foreground: c.cyan },
+        { token: "string.interpolation", foreground: c.orange },
       ],
       colors: {
-        "editor.background": "#282c34",
+        "editor.background": "#23272e",
         "editor.foreground": "#abb2bf",
         "editorLineNumber.foreground": "#495162",
         "editorLineNumber.activeForeground": "#abb2bf",
         "editorCursor.foreground": "#528bff",
         "editor.inactiveSelectionBackground": "#3a3f4b",
-        "editor.lineHighlightBackground": "#2c313c",
+        "editor.lineHighlightBackground": "#2c313a",
         "editorIndentGuide.background1": "#3b4048",
         "editorWhitespace.foreground": "#3b4048",
-        "editorGutter.background": "#282c34",
-        "editorWidget.background": "#21252b",
-        "editorSuggestWidget.background": "#21252b",
+        "editorGutter.background": "#23272e",
+        "editorWidget.background": "#1e2227",
+        "editorSuggestWidget.background": "#1e2227",
         "editorSuggestWidget.selectedBackground": "#2c313a",
-        "editorHoverWidget.background": "#21252b",
+        "editorHoverWidget.background": "#1e2227",
         // màu diff kiểu Pragtical: trên nền #282c34 ra dòng #33443a / #57373d, chữ đổi #3d5b40 / #844246
         "diffEditor.insertedLineBackground": "#3e5c4080",
         "diffEditor.removedLineBackground": "#86424680",
         "diffEditor.insertedTextBackground": "#47724680",
         "diffEditor.removedTextBackground": "#b14d4f80",
         "scrollbarSlider.background": "#4e566680",
-        "minimap.background": "#282c34",
+        "minimap.background": "#23272e",
         "editor.selectionBackground": "#67769660",
         // menu chuột phải, gợi ý, hover: nền sáng hơn editor + viền + bóng để nổi lên trên
         "menu.background": "#2c313a",
@@ -1011,6 +1026,23 @@ const W = (() => {
         { token: "type", foreground: "c18401" },
         { token: "predefined", foreground: "4078f2" },
         { token: "identifier.quote", foreground: "e45649" },
+        { token: "entity.name.function", foreground: "4078f2" },
+        { token: "function.call", foreground: "4078f2" },
+        { token: "entity.name.type", foreground: "c18401" },
+        { token: "type.identifier", foreground: "c18401" },
+        { token: "support.function", foreground: "0184bc" },
+        { token: "support.type", foreground: "c18401" },
+        { token: "namespace", foreground: "0184bc" },
+        { token: "decorator", foreground: "4078f2", fontStyle: "italic" },
+        { token: "variable.language", foreground: "e45649", fontStyle: "italic" },
+        { token: "variable.parameter", foreground: "986801", fontStyle: "italic" },
+        { token: "variable", foreground: "e45649" },
+        { token: "variable.property", foreground: "e45649" },
+        { token: "constant", foreground: "986801" },
+        { token: "constant.language", foreground: "986801" },
+        { token: "operator", foreground: "0184bc" },
+        { token: "string.escape", foreground: "0184bc" },
+        { token: "string.interpolation", foreground: "986801" },
       ],
       colors: {
         "editor.background": "#fafafa",

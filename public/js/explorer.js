@@ -748,6 +748,7 @@
         smoothScrolling: true,
         renderWhitespace: "selection",
         bracketPairColorization: { enabled: true },
+        "semanticHighlighting.enabled": true,
         stickyScroll: { enabled: true },
         readOnly: st.readonly,
         fixedOverflowWidgets: true,

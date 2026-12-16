@@ -13,9 +13,9 @@
     store.set("termActive", activeGroup);
   };
 
-  // Bảng màu One Dark Pro (giống theme phổ biến của WezTerm / VS Code)
+  // Bảng màu One Dark Pro Darker (giống theme phổ biến của WezTerm / VS Code)
   const THEME_DARK = {
-    background: "#282c34", foreground: "#abb2bf", cursor: "#528bff", cursorAccent: "#282c34", selectionBackground: "#3e4451",
+    background: "#23272e", foreground: "#abb2bf", cursor: "#528bff", cursorAccent: "#23272e", selectionBackground: "#3e4451",
     black: "#3f4451", red: "#e06c75", green: "#98c379", yellow: "#e5c07b", blue: "#61afef", magenta: "#c678dd", cyan: "#56b6c2", white: "#abb2bf",
     brightBlack: "#4f5666", brightRed: "#e06c75", brightGreen: "#98c379", brightYellow: "#e5c07b", brightBlue: "#61afef", brightMagenta: "#c678dd", brightCyan: "#56b6c2", brightWhite: "#ffffff",
   };
@@ -119,6 +119,7 @@
         loadWebgl(this.term);
         this.opened = true;
         this.bindTouchScroll();
+        if (W.touch()) this.bindMobileInput();
         this.ro.observe(this.el);
         W.send({ t: "term.attach", id: this.id });
       }
@@ -189,7 +190,49 @@
     }
 
     // Phím đặc biệt kiểu WezTerm: Ctrl+Backspace xoá từ, Ctrl+Shift+C copy, Ctrl+Shift+V dán
+    // Bàn phím điện thoại (Telex / VNI của iPhone, Gboard…) sửa chữ vừa gõ ngay trong ô nhập: "a" rồi "a" là xoá "a", chèn "â".
+    // xterm chặn chữ không cho vào ô nhập nên bàn phím không có gì để sửa và tiếng Việt hỏng. Trên máy cảm ứng để chữ vào ô
+    // nhập, so ô nhập với phần đã gửi rồi gửi phần khác (xoá lùi + chữ mới), kể cả lúc đang ghép chữ (composition).
+    bindMobileInput() {
+      const ta = this.term.textarea;
+      if (!ta) return;
+      let sent = "";
+      const reset = () => {
+        sent = "";
+        ta.value = "";
+      };
+      const sync = () => {
+        const v = ta.value;
+        let i = 0;
+        while (i < v.length && i < sent.length && v[i] === sent[i]) i++;
+        if (i && /[\ud800-\udbff]/.test(sent[i - 1])) i--;
+        const del = [...sent.slice(i)].length, add = v.slice(i).replace(/\r?\n/g, "\r");
+        sent = v;
+        if (!del && !add) return;
+        const modded = mods.ctrl || mods.alt;
+        W.send({ t: "term.input", id: this.id, data: "\x7f".repeat(del) + (add.length === 1 ? applyMods(add) : add) });
+        if (modded || add.includes("\r")) reset();
+      };
+      // chặn ở pha capture để CompositionHelper và bộ nhận input của xterm không gửi trùng
+      const own = (e) => e.target === ta && (e.stopPropagation(), true);
+      for (const t of ["compositionstart", "compositionupdate"]) this.term.element.addEventListener(t, own, true);
+      this.term.element.addEventListener("compositionend", (e) => own(e) && setTimeout(sync), true);
+      this.term.element.addEventListener("input", (e) => own(e) && sync(), true);
+      // xterm xoá ô nhập khi mất focus / dán
+      for (const t of ["focus", "blur", "paste"]) ta.addEventListener(t, () => setTimeout(reset));
+      this.imeReset = reset;
+      this.imeKey = (e) => {
+        if (e.isComposing || e.keyCode === 229) return false;
+        if (e.ctrlKey || e.metaKey || e.altKey) return reset();
+        if ([...e.key].length === 1 || (e.key === "Backspace" && sent)) return false;
+        if (e.type === "keydown") reset();
+      };
+      reset();
+    }
+
     keys(e) {
+      const ime = this.imeKey?.(e);
+      if (ime !== undefined) return ime;
       if (e.type !== "keydown") return true;
       if (e.ctrlKey && e.shiftKey && e.code === "KeyC") {
         if (this.term.hasSelection()) navigator.clipboard?.writeText(this.term.getSelection());
@@ -540,7 +583,10 @@
     if (k === "ctrl" || k === "alt") {
       mods[k] = !mods[k];
       paintMods();
-    } else W.send({ t: "term.input", id: pane.id, data: keySeq(k, pane) });
+    } else {
+      W.send({ t: "term.input", id: pane.id, data: keySeq(k, pane) });
+      pane.imeReset?.();
+    }
     // giữ bàn phím ảo mở và con trỏ ở terminal
     if (document.activeElement !== pane.term.textarea) pane.term.focus();
   }
