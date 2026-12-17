@@ -371,6 +371,10 @@ Only one device may use Dash through Tailscale. Signing out (the button at the b
 
 ```text
 server.js                 HTTP API, static files, SSE logs, WebSocket (terminals, Claude)
+src/auth.js               password, sessions, sign-in locks (also `npm run set-password`)
+src/guard.js              Host, X-Dash and WebSocket Origin checks for every request
+src/peer-guard.js         loopback connections from browsers only (lsof on macOS, /proc on Linux)
+test/                     `npm test` (node:test, no npm install needed); CI runs it with `npm run check`
 src/store.js              read/write and normalize projects.json
 src/process-runner.js     start/stop/adopt processes, logs, auto-restart, background jobs
 src/terminals.js          PTY terminals, replay buffer, OSC 633 command/cwd tracking

@@ -11,9 +11,10 @@
   "scripts": {
     "start": "node server.js",
     "set-password": "node src/auth.js",
-    "check": "node --check server.js && for f in src/*.js src/db/*.js public/app.js public/js/*.js; do node --check \"$f\" || exit 1; done",
+    "check": "node --check server.js && for f in src/*.js src/db/*.js src/menubar/*.js test/*.js public/app.js public/js/*.js; do node --check \"$f\" || exit 1; done",
     "service:install": "bash scripts/install-service.sh",
-    "service:uninstall": "bash scripts/install-service.sh --uninstall"
+    "service:uninstall": "bash scripts/install-service.sh --uninstall",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.314",

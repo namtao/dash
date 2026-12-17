@@ -29,7 +29,8 @@ Dash is a local workspace (terminals, editor, git, Claude Code, databases, proje
 - **Linux and macOS.** No `/proc`, `ss`, `xdg-open`, `systemctl` or GNU-only flags without a branch on
   `process.platform` (macOS: `ps`, `lsof`, `open`, launchd). Local paths come from `os.homedir()`, never a
   hard-coded `/home/...`.
-- Run `npm run check` (syntax check of all JS) before finishing any change.
+- Run `npm run check` (syntax check of all JS) and `npm test` before finishing any change. Tests use only Node
+  built-ins (no `npm install`); keep them that way so CI stays fast. Request checks live in `src/guard.js`.
 
 ## Architecture notes
 
@@ -67,8 +68,8 @@ Dash is a local workspace (terminals, editor, git, Claude Code, databases, proje
      needs a TTY: `(sleep 1; printf 'pw-test-12345\r'; sleep 1; printf 'pw-test-12345\r'; sleep 2) | DASH_CONFIG=<tmp>/cfg.json script -q /dev/null node src/auth.js`.
   2. Start it with `DASH_LOOPBACK_ALLOW='^Google Chrome for Testing'` (add `|^curl$` for curl). lsof cuts the agent-browser
      process name to `Google Chrome for Testing Helpe`, so peer-guard refuses it otherwise (`ERR_CONNECTION_RESET`).
-  3. In the browser open `/login.html`, run `fetch("/api/auth/login", {method: "POST", headers: {"X-Dash": "1",
      On Linux peer-guard also runs (via `/proc`): Chrome is allowed as `chrome`, curl or node still need `DASH_LOOPBACK_ALLOW`.
+  3. In the browser open `/login.html`, run `fetch("/api/auth/login", {method: "POST", headers: {"X-Dash": "1",
      "Content-Type": "application/json"}, body: JSON.stringify({password: "pw-test-12345", name: "test"})})`, then open `/index.html?w=`.
 - `W.showPanel()` / `W.showView()` turn the panel / side bar on. If startup must keep them hidden, reset the
   layout flag after calling them.
