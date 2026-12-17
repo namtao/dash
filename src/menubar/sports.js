@@ -1,7 +1,7 @@
 // Lịch thể thao cho menu bar macOS (src/menubar.js): bóng đá qua API công khai của ESPN (8 giải) và LCK qua API
 // Liquipedia, không cần key. Menu bar hiện trận đang đá / sắp tới của các giải đang theo dõi; bảng chi tiết xem lịch theo
 // tuần, bảng xếp hạng và lịch của từng đội. Giờ theo giờ máy. Cấu hình ở projects.json, mục sports.
-const store = require("./store");
+const store = require("../store");
 
 const NAMES = {
   "eng.1": ["Premier League", "EPL"],

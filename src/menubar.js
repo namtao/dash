@@ -8,22 +8,28 @@ const path = require("path");
 const readline = require("readline");
 const { execFile, spawn } = require("child_process");
 const store = require("./store");
-const cryptoPrices = require("./crypto-prices");
-const weather = require("./weather");
-const lunar = require("./lunar");
-const sports = require("./sports");
+// Nguồn dữ liệu nằm trong src/menubar/ cùng app Swift và chỉ được nạp khi phần tương ứng bật lần đầu:
+// trên Linux hay khi tắt hết, Dash không nạp code gọi sàn coin, thời tiết, đọc trang thể thao.
+const lazy = (file) => {
+  let mod;
+  return () => (mod ||= require(file));
+};
+const cryptoPrices = lazy("./menubar/crypto-prices");
+const weather = lazy("./menubar/weather");
+const lunar = lazy("./menubar/lunar");
+const sports = lazy("./menubar/sports");
 
 const SRC = path.join(__dirname, "menubar", "DashBar.swift");
 const BIN = path.join(store.ROOT, ".cache", "menubar", "dash-bar");
 
 // Mỗi phần: công tắc trong workspace, chu kỳ gửi, bản tin gửi xuống app
 const MODULES = {
-  coin: { key: "coinMenuBar", every: () => store.load().crypto.refreshSec * 1000, msg: async (force) => ({ t: "state", ...(await cryptoPrices.prices(force)) }) },
-  weather: { key: "weatherMenuBar", every: () => store.load().weather.refreshMin * 60e3, msg: async (force) => ({ t: "weather", weather: await weather.forecast(force) }) },
+  coin: { key: "coinMenuBar", every: () => store.load().crypto.refreshSec * 1000, msg: async (force) => ({ t: "state", ...(await cryptoPrices().prices(force)) }) },
+  weather: { key: "weatherMenuBar", every: () => store.load().weather.refreshMin * 60e3, msg: async (force) => ({ t: "weather", weather: await weather().forecast(force) }) },
   // âm lịch tính tại chỗ: gửi lại đầu mỗi phút để giờ can chi và ngày luôn đúng
-  lunar: { key: "lunarMenuBar", every: () => 60e3 - (Date.now() % 60e3) + 200, msg: async () => ({ t: "lunar", lunar: lunar.today() }) },
+  lunar: { key: "lunarMenuBar", every: () => 60e3 - (Date.now() % 60e3) + 200, msg: async () => ({ t: "lunar", lunar: lunar().today() }) },
   // thể thao: chu kỳ theo cấu hình, dày lên khi có trận đang đá / sắp đá (sports.nextDelay)
-  sports: { key: "sportsMenuBar", every: sports.nextDelay, msg: async () => ({ t: "sports", sports: await sports.summary() }) },
+  sports: { key: "sportsMenuBar", every: () => sports().nextDelay(), msg: async () => ({ t: "sports", sports: await sports().summary() }) },
 };
 
 let child = null;
@@ -97,7 +103,7 @@ async function handle(line) {
     if (m.cmd === "detail") {
       const symbol = String(m.symbol || "");
       try {
-        send({ t: "detail", symbol, data: await cryptoPrices.details(symbol) });
+        send({ t: "detail", symbol, data: await cryptoPrices().details(symbol) });
       } catch (e) {
         send({ t: "detail", symbol, error: e.message });
       }
@@ -112,21 +118,21 @@ async function handle(line) {
       store.updateSection("weather", { ...store.load().weather, ...patch });
       await tick("weather");
     } else if (m.cmd === "weatherAdd") {
-      await weather.addCity(m.name);
+      await weather().addCity(m.name);
       await tick("weather");
     } else if (m.cmd === "lunarMonth") {
       const year = Math.trunc(Number(m.year));
       const month = Math.trunc(Number(m.month));
-      if (year >= 1900 && year <= 2199 && month >= 1 && month <= 12) send({ t: "lunarMonth", month: lunar.month(year, month) });
+      if (year >= 1900 && year <= 2199 && month >= 1 && month <= 12) send({ t: "lunarMonth", month: lunar().month(year, month) });
     } else if (m.cmd === "lunarDay") {
       const [y, mo, d] = String(m.date || "").split("-").map(Number);
       const at = new Date(y, mo - 1, d);
-      if (y >= 1900 && y <= 2199 && at.getDate() === d && at.getMonth() === mo - 1) send({ t: "lunarDay", lunar: lunar.info(d, mo, y) });
+      if (y >= 1900 && y <= 2199 && at.getDate() === d && at.getMonth() === mo - 1) send({ t: "lunarDay", lunar: lunar().info(d, mo, y) });
     } else if (m.cmd === "sportsGet") {
       // bảng chi tiết hỏi lịch tuần / bảng xếp hạng / lịch đội; key gửi kèm để app biết trả lời cho yêu cầu nào
       const key = String(m.key || "").slice(0, 60);
       try {
-        send({ t: "sportsData", key, ...(await sports.query(key)) });
+        send({ t: "sportsData", key, ...(await sports().query(key)) });
       } catch (e) {
         send({ t: "sportsData", key, error: e.message });
       }

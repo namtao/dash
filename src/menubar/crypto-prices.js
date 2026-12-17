@@ -3,7 +3,7 @@
 // tỉ lệ long/short và 30 nến ngày (1d, theo UTC). Tên, vốn hoá và logo lấy từ CoinGecko, logo lưu ở .cache/coin-logos.
 const fs = require("fs");
 const path = require("path");
-const store = require("./store");
+const store = require("../store");
 
 const LOGO_DIR = path.join(store.ROOT, ".cache", "coin-logos");
 const LOGO_TTL = 30 * 24 * 3600e3; // logo gần như không đổi, API public của CoinGecko lại giới hạn lượt gọi

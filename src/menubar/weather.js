@@ -1,7 +1,7 @@
 // Thời tiết cho menu bar macOS (src/menubar.js): Open-Meteo (API public, không cần key). Một lượt gọi lấy hiện tại, 24 giờ
 // tới và 7 ngày của mọi thành phố, thêm một lượt chất lượng không khí (US AQI, PM2.5). Thành phố đầu danh sách hiện trên
 // menu bar. Thêm thành phố bằng tên qua API geocoding của Open-Meteo. Cấu hình ở projects.json, mục weather.
-const store = require("./store");
+const store = require("../store");
 
 const CURRENT = "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,precipitation,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility";
 const HOURLY = "temperature_2m,weather_code,precipitation_probability,is_day";

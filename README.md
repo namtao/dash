@@ -382,11 +382,12 @@ src/ssh-forward.js        port forwarding processes
 src/code-tools.js         external formatters and linters
 src/claude-update.js      `claude update` on a schedule
 src/claude.js             Claude Agent SDK sessions and usage limits
-src/crypto-prices.js      coin prices and details (Binance, OKX, Bitget, CoinGecko public APIs)
-src/weather.js            weather forecast and air quality (Open-Meteo public APIs)
-src/lunar.js              Vietnamese lunar calendar (can chi, solar terms, auspicious hours, holidays)
-src/sports.js             football fixtures, tables and live scores (ESPN) and LCK (Liquipedia)
-src/menubar.js            builds and runs the macOS menu bar app (src/menubar/DashBar.swift)
+src/menubar.js            builds and runs the macOS menu bar app (src/menubar/DashBar.swift); loads a data
+                          source below only when its part is switched on
+src/menubar/crypto-prices.js  coin prices and details (Binance, OKX, Bitget, CoinGecko public APIs)
+src/menubar/weather.js    weather forecast and air quality (Open-Meteo public APIs)
+src/menubar/lunar.js      Vietnamese lunar calendar (can chi, solar terms, auspicious hours, holidays)
+src/menubar/sports.js     football fixtures, tables and live scores (ESPN) and LCK (Liquipedia)
 src/db/                   drivers (postgres, mysql, mssql, sqlite), query/save, backup/restore
 src/python-env.js, src/package-manager.js, src/project-detect.js, src/system-tools.js
 shell-integration/        zsh/bash hooks loaded into Dash terminals
