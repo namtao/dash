@@ -23,7 +23,7 @@ const MAX_PASSWORD = 1024; // chặn body vài MB bắt scrypt băm
 const IDLE_MS = 30 * 60 * 1000; // thiết bị qua Tailscale không thao tác 30 phút thì tự đăng xuất
 const ACTIVE_WRITE_MS = 60 * 1000; // ghi lastActive tối đa mỗi phút
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
-const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const LOCAL_HOSTS = new Set(require("./guard").LOCAL_HOSTS);
 
 // Nhật ký đăng nhập ra stdout (launchd / journald giữ lại) để biết ai đã vào, ai dò sai
 const audit = (msg) => console.log(`[auth] ${new Date().toISOString()} ${msg}`);

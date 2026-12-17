@@ -68,6 +68,7 @@ Dash is a local workspace (terminals, editor, git, Claude Code, databases, proje
   2. Start it with `DASH_LOOPBACK_ALLOW='^Google Chrome for Testing'` (add `|^curl$` for curl). lsof cuts the agent-browser
      process name to `Google Chrome for Testing Helpe`, so peer-guard refuses it otherwise (`ERR_CONNECTION_RESET`).
   3. In the browser open `/login.html`, run `fetch("/api/auth/login", {method: "POST", headers: {"X-Dash": "1",
+     On Linux peer-guard also runs (via `/proc`): Chrome is allowed as `chrome`, curl or node still need `DASH_LOOPBACK_ALLOW`.
      "Content-Type": "application/json"}, body: JSON.stringify({password: "pw-test-12345", name: "test"})})`, then open `/index.html?w=`.
 - `W.showPanel()` / `W.showView()` turn the panel / side bar on. If startup must keep them hidden, reset the
   layout flag after calling them.

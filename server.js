@@ -32,6 +32,7 @@ const codeTools = require("./src/code-tools");
 const menubar = require("./src/menubar");
 const auth = require("./src/auth");
 const peerGuard = require("./src/peer-guard");
+const requestGuard = require("./src/guard");
 const tailscale = require("./src/tailscale");
 const transfer = require("./src/transfer");
 const { WebSocketServer } = require("ws");
@@ -622,13 +623,9 @@ route("PUT", "/api/tailscale/https", async (req) => {
 
 // ---------- HTTP ----------
 
-// Chặn DNS rebinding (Host lạ) và request chéo trang (thiếu header X-Dash ở request ghi).
-function guard(req) {
-  const host = (req.headers.host || "").replace(/:\d+$/, "");
-  const allowed = ["127.0.0.1", "localhost", "[::1]", store.load().settings.host, tsListen.addr, tsListen.name].filter(Boolean);
-  if (!allowed.includes(host)) throw httpError(403, "Host not allowed");
-  if (req.method !== "GET" && req.headers["x-dash"] !== "1") throw httpError(403, "Missing X-Dash header");
-}
+// Chặn DNS rebinding (Host lạ) và request chéo trang (thiếu header X-Dash ở request ghi). Chi tiết trong src/guard.js.
+const extraHosts = () => [store.load().settings.host, tsListen.addr, tsListen.name];
+const guard = (req) => requestGuard.checkRequest(req, extraHosts());
 
 // Mở từ xa mà chưa đăng nhập: chỉ được vào trang đăng nhập; trang khác chuyển về /login.html, API trả 401.
 const PUBLIC_PATHS = new Set(["/login.html", "/aurora.css", "/icon.svg", "/manifest.webmanifest", "/api/auth/state", "/api/auth/login"]);
@@ -720,9 +717,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024, 
 function handleUpgrade(req, socket, head) {
   let who;
   try {
-    guard({ method: "GET", headers: req.headers });
-    const origin = req.headers.origin ? new URL(req.headers.origin) : null;
-    if (!origin || origin.host !== req.headers.host) throw httpError(403, "Bad origin");
+    requestGuard.checkUpgrade(req, extraHosts());
     if (new URL(req.url, "http://x").pathname !== "/ws") throw httpError(404, "Not found");
     who = auth.identify(req);
     if (!who) throw httpError(401, "Sign in required");
@@ -915,6 +910,8 @@ front.on("error", (err) => {
 });
 front.listen(listenPort, listenHost, () => {
   console.log(`Dash: http://${listenHost === "0.0.0.0" ? "127.0.0.1" : listenHost}:${listenPort}  ·  config: ${store.CONFIG_PATH}`);
+  // Mở qua dash.localhost thì cookie đăng nhập không bị gửi sang các cổng localhost khác (Chrome, Firefox, Edge, Brave…)
+  console.log(`      also http://dash.localhost:${listenPort} (keeps the sign-in cookie away from other localhost ports)`);
   if (!process.env.DASH_NO_AUTOSTART) runner.autostart();
   claudeUpdate.schedule(claude.claudeBinary);
   claudeWarmup.schedule({ findBinary: claude.claudeBinary, readUsage: claude.usage });
