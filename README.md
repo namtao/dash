@@ -166,7 +166,7 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - Tabs on the right of the panel. Split right or down, rename (double-click or F2), kill.
 - Copy on select, right click copies the selection or pastes when nothing is selected, and Ctrl+Shift+C / Ctrl+Shift+V copy and paste. Pasting a dangerous command (`rm -rf`, `git reset --hard`, `docker system prune`…) asks first. These match WezTerm and can be switched off in Settings.
 - Find in the scrollback (Ctrl+Shift+F), font size (Ctrl+= / Ctrl+- / Ctrl+0), clickable links.
-- On phones and tablets a key bar under the terminal adds the keys a touch keyboard lacks: Esc, Tab, Ctrl, Alt, arrows, Home / End, PgUp / PgDn, Enter, ^C and a few symbols. Ctrl and Alt apply to the next key, from the bar or the keyboard (Ctrl then `c` sends Ctrl+C). "Terminal: show / hide extra keys" in the command palette toggles it on any device.
+- On phones and tablets a key bar under the terminal adds the keys a touch keyboard lacks: Esc, Tab, Ctrl, Alt, arrows, Home / End, PgUp / PgDn, Enter, ^C and a few symbols. Ctrl and Alt apply to the next key, from the bar or the keyboard (Ctrl then `c` sends Ctrl+C). To copy text on a touch screen, tap **Sel**, drag over the text (or tap a word), then tap **Copy**; over plain http, where the browser blocks the clipboard, Dash opens the text in a box to copy from. "Terminal: show / hide extra keys" in the command palette toggles it on any device.
 
 ### Command history per folder
 - Dash loads a small hook with your zsh or bash config (`shell-integration/`). The hook reports every command, its exit code and the folder it ran in.

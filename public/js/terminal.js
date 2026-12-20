@@ -73,6 +73,38 @@
     });
   }
 
+  // Chép chữ vào clipboard. navigator.clipboard chỉ có trên https / localhost; mở qua http (LAN, Tailscale) thì dùng
+  // execCommand ngay trong lần chạm; không được nữa thì mở ô có sẵn chữ để tự chép bằng menu của hệ điều hành.
+  function copyText(text) {
+    if (!text) return;
+    const box = () => {
+      const m = openModal(
+        "Copy from terminal",
+        `<label class="field full"><span>Long press the text and choose Copy</span><textarea class="mono" rows="8" readonly autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>`,
+        `<button class="btn" data-action="close-modal">Done</button>`
+      );
+      const ta = $("textarea", m);
+      ta.value = text;
+      ta.focus();
+      ta.setSelectionRange(0, text.length);
+    };
+    const done = () => toast("Copied", "ok", 1200);
+    if (navigator.clipboard?.writeText && window.isSecureContext) return navigator.clipboard.writeText(text).then(done, box);
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+    document.body.append(ta);
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {}
+    ta.remove();
+    ok ? done() : box();
+  }
+
   function loadWebgl(term) {
     try {
       const gl = new WebglAddon.WebglAddon();
@@ -143,6 +175,7 @@
         for (let i = 0; i < Math.abs(n); i++)
           screen?.dispatchEvent(new WheelEvent("wheel", { deltaY: Math.sign(n), deltaMode: WheelEvent.DOM_DELTA_LINE, clientX: lastX, clientY: lastY, bubbles: true, cancelable: true }));
       };
+      let anchor = null; // ô bắt đầu bôi đen (chế độ Sel)
       host.addEventListener("touchstart", (e) => {
         cancelAnimationFrame(raf);
         if (e.touches.length !== 1) return;
@@ -151,9 +184,19 @@
         lastT = e.timeStamp;
         acc = vel = 0;
         moved = false;
+        anchor = selecting ? this.cellAt(lastX, lastY) : null;
       }, { passive: true });
       host.addEventListener("touchmove", (e) => {
         if (e.touches.length !== 1) return;
+        // chế độ Sel: kéo là bôi đen (ra ngoài mép trên / dưới thì cuộn theo), không cuộn
+        if (anchor) {
+          e.preventDefault();
+          moved = true;
+          const cur = this.cellAt(e.touches[0].clientX, e.touches[0].clientY);
+          if (cur.edge && this.term.buffer.active.type === "normal") this.term.scrollLines(cur.edge);
+          this.selectRange(anchor, cur);
+          return;
+        }
         const y = e.touches[0].clientY, dy = lastY - y;
         if (!moved && Math.abs(dy) < 6) return;
         moved = true;
@@ -163,7 +206,14 @@
         lastT = e.timeStamp;
         scrollPx(dy);
       }, { passive: false });
-      host.addEventListener("touchend", () => {
+      host.addEventListener("touchend", (e) => {
+        if (anchor) {
+          // chặn chuột giả lập sau khi chạm (xterm sẽ xoá vùng chọn / gửi click cho ứng dụng) và không bật bàn phím
+          e.preventDefault();
+          if (!moved) this.selectWord(anchor);
+          anchor = null;
+          return;
+        }
         if (!moved || Math.abs(vel) < 0.3) return;
         let t = performance.now();
         const step = (now) => {
@@ -174,6 +224,37 @@
         };
         raf = requestAnimationFrame(step);
       });
+    }
+
+    // ô (cột, dòng trong buffer) dưới điểm chạm; edge = -1 / 1 khi ra ngoài mép trên / dưới
+    cellAt(x, y) {
+      const r = $(".xterm-screen", this.el).getBoundingClientRect();
+      const { cols, rows } = this.term;
+      const buf = this.term.buffer.active;
+      const vr = Math.floor((y - r.top) / (r.height / rows || 1));
+      const col = Math.min(cols - 1, Math.max(0, Math.floor((x - r.left) / (r.width / cols || 1))));
+      const row = Math.min(buf.length - 1, Math.max(0, buf.viewportY + Math.min(rows - 1, Math.max(0, vr))));
+      return { col, row, edge: vr < 0 ? -1 : vr >= rows ? 1 : 0 };
+    }
+
+    selectRange(a, b) {
+      const cols = this.term.cols;
+      let s = a.row * cols + a.col;
+      let e = b.row * cols + b.col;
+      if (s > e) [s, e] = [e, s];
+      this.term.select(s % cols, Math.floor(s / cols), e - s + 1);
+    }
+
+    // chạm một lần trong chế độ Sel: chọn cả "từ" (chuỗi không có khoảng trắng: đường dẫn, URL, mã lỗi…)
+    selectWord(p) {
+      const line = this.term.buffer.active.getLine(p.row)?.translateToString(false) || "";
+      const word = (c) => Boolean(c) && !/\s/.test(c);
+      if (!word(line[p.col])) return this.term.clearSelection();
+      let s = p.col;
+      let e = p.col;
+      while (s > 0 && word(line[s - 1])) s--;
+      while (e < line.length - 1 && word(line[e + 1])) e++;
+      this.term.select(s, p.row, e - s + 1);
     }
 
     resize() {
@@ -280,14 +361,13 @@
       if (W.ws().rightClickPaste && !e.shiftKey) {
         e.preventDefault();
         if (this.term.hasSelection()) {
-          navigator.clipboard?.writeText(this.term.getSelection());
+          copyText(this.term.getSelection());
           this.term.clearSelection();
-          toast("Copied", "ok", 1200);
         } else this.pasteClipboard();
         return;
       }
       W.menu(e, [
-        { label: "Copy", run: () => navigator.clipboard?.writeText(this.term.getSelection()), disabled: !this.term.hasSelection() },
+        { label: "Copy", run: () => copyText(this.term.getSelection()), disabled: !this.term.hasSelection() },
         { label: "Paste", run: () => this.pasteClipboard() },
         { sep: true },
         { label: "Find…", run: () => this.showSearch(), key: W.keyFor("terminal.search") },
@@ -532,17 +612,20 @@
   // ---------- phím phụ cho điện thoại (như Termux): bàn phím ảo thiếu Esc, Tab, Ctrl, mũi tên… ----------
   // Ctrl / Alt bấm một lần là áp cho phím kế tiếp (gõ từ bàn phím ảo hay từ thanh này); bấm lại để bỏ.
   const mods = { ctrl: false, alt: false };
+  // Sel bật: kéo một ngón trên terminal là bôi đen thay vì cuộn, chạm là chọn một từ; Copy chép vùng đã chọn rồi tắt Sel
+  let selecting = false;
   const KEY_ROWS = [
-    ["esc", "/", "-", "|", "~", "home", "up", "end", "pgup", "paste"],
-    ["tab", "ctrl", "alt", "^c", "left", "down", "right", "pgdn", "enter"],
+    ["esc", "/", "-", "|", "~", "home", "up", "end", "pgup", "copy", "paste"],
+    ["tab", "ctrl", "alt", "^c", "sel", "left", "down", "right", "pgdn", "enter"],
   ];
-  const KEY_LABEL = { paste: "Paste", esc: "Esc", tab: "Tab", ctrl: "Ctrl", alt: "Alt", "^c": "^C", home: "Home", end: "End", pgup: "PgUp", pgdn: "PgDn", up: "↑", down: "↓", left: "←", right: "→", enter: "⏎" };
+  const KEY_LABEL = { copy: "Copy", sel: "Sel", paste: "Paste", esc: "Esc", tab: "Tab", ctrl: "Ctrl", alt: "Alt", "^c": "^C", home: "Home", end: "End", pgup: "PgUp", pgdn: "PgDn", up: "↑", down: "↓", left: "←", right: "→", enter: "⏎" };
   const ARROW = { up: "A", down: "B", right: "C", left: "D", home: "H", end: "F" };
   const keysWanted = () => store.get("termKeys", matchMedia("(pointer: coarse)").matches);
 
   function paintMods() {
     if (!root) return;
     for (const b of $$(".term-keys [data-key=ctrl], .term-keys [data-key=alt]", root)) b.classList.toggle("on", mods[b.dataset.key]);
+    $(".term-keys [data-key=sel]", root)?.classList.toggle("on", selecting);
   }
   const clearMods = () => {
     mods.ctrl = mods.alt = false;
@@ -580,6 +663,20 @@
     if (!pane) return;
     // đọc clipboard phải gọi ngay trong lần chạm thì Safari iOS mới cho
     if (k === "paste") return pane.pasteClipboard();
+    if (k === "sel") {
+      selecting = !selecting;
+      if (selecting) toast("Drag to select, tap a word, then Copy", "ok", 2200);
+      return paintMods();
+    }
+    if (k === "copy") {
+      // vùng chọn có thể nằm ở terminal chia đôi bên cạnh (chạm trong chế độ Sel không chuyển focus)
+      const src = pane.term.hasSelection() ? pane : [...panes.values()].find((p) => p.term.hasSelection());
+      if (!src) return toast("Nothing selected. Turn on Sel and drag over the text.", "error");
+      copyText(src.term.getSelection());
+      src.term.clearSelection();
+      selecting = false;
+      return paintMods();
+    }
     if (k === "ctrl" || k === "alt") {
       mods[k] = !mods[k];
       paintMods();

@@ -189,15 +189,12 @@ body.resizing iframe, body.resizing .xterm { pointer-events: none; }
 .term-wrap { display: flex; flex: 1; min-height: 0; }
 .term-keys { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 4px; background: var(--wb-panel, var(--panel)); border-top: 1px solid var(--wb-border); user-select: none; -webkit-user-select: none; }
 .term-keys.hidden { display: none; }
-.term-keys-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.term-keys-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 3px; }
 .term-keys button[data-key=enter] { grid-column: span 2; }
-.term-keys button[data-key=paste] { font-size: 10.5px; }
+.term-keys button:is([data-key=paste], [data-key=copy], [data-key=sel]) { font: 10.5px var(--sans); }
 .term-keys button { height: 34px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--chip-bg); color: var(--text); font: 12px var(--mono); touch-action: manipulation; }
 .term-keys button:active { background: var(--wb-hover); }
 .term-keys button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
-/* phím phụ của editor (editor-keys.js), cùng kiểu với terminal nhưng 11 cột */
-.ed-keys .term-keys-row { grid-template-columns: repeat(11, minmax(0, 1fr)); }
-.ed-keys button[data-key=sel] { font: 11.5px var(--sans); }
 .term-area { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .term-group { flex: 1; display: flex; min-width: 0; min-height: 0; }
 .term-group.row { flex-direction: row; }
