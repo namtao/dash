@@ -854,6 +854,65 @@ const W = (() => {
     if (id) W.run(id);
   };
 
+  // ---------- clipboard ----------
+  // Trình duyệt không cho đọc clipboard (Safari iOS, http không phải localhost…): mở ô để tự dán bằng menu của hệ điều hành.
+  W.pasteBox = (title = "Paste") =>
+    new Promise((resolve) => {
+      const m = openModal(
+        esc(title),
+        `<form id="w-paste"><label class="field full"><span>Long press the box and choose Paste</span><textarea name="v" class="mono" rows="5" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label></form>`,
+        `<button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" form="w-paste">Paste</button>`
+      );
+      const input = $("textarea", m);
+      input.focus();
+      let result = "";
+      $("#w-paste", m).onsubmit = (e) => {
+        e.preventDefault();
+        result = input.value;
+        closeModal();
+      };
+      m.addEventListener("close", () => resolve(result), { once: true });
+    });
+  // Đọc clipboard; không được thì mở W.pasteBox
+  W.readClipboard = async (title) => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text != null) return text;
+    } catch {}
+    return W.pasteBox(title);
+  };
+  // Chép chữ vào clipboard. navigator.clipboard chỉ có trên https / localhost; mở qua http (LAN, Tailscale) thì dùng
+  // execCommand ngay trong lần chạm; không được nữa thì mở ô có sẵn chữ để tự chép bằng menu của hệ điều hành.
+  W.copyText = (text, title = "Copy") => {
+    if (!text) return;
+    const box = () => {
+      const m = openModal(
+        esc(title),
+        `<label class="field full"><span>Long press the text and choose Copy</span><textarea class="mono" rows="8" readonly autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>`,
+        `<button class="btn" data-action="close-modal">Done</button>`
+      );
+      const ta = $("textarea", m);
+      ta.value = text;
+      ta.focus();
+      ta.setSelectionRange(0, text.length);
+    };
+    const done = () => toast("Copied", "ok", 1200);
+    if (navigator.clipboard?.writeText && window.isSecureContext) return navigator.clipboard.writeText(text).then(done, box);
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+    document.body.append(ta);
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {}
+    ta.remove();
+    ok ? done() : box();
+  };
+
   // ---------- hộp thoại ----------
   W.prompt = (title, value = "", { label = "", mono = true } = {}) =>
     new Promise((resolve) => {

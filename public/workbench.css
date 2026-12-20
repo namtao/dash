@@ -191,7 +191,7 @@ body.resizing iframe, body.resizing .xterm { pointer-events: none; }
 .term-keys.hidden { display: none; }
 .term-keys-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 3px; }
 .term-keys button[data-key=enter] { grid-column: span 2; }
-.term-keys button:is([data-key=paste], [data-key=copy], [data-key=sel]) { font: 10.5px var(--sans); }
+.term-keys button:is([data-key=paste], [data-key=copy], [data-key=cut], [data-key=sel], [data-key=all], [data-key=find]) { font: 10.5px var(--sans); }
 .term-keys button { height: 34px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--chip-bg); color: var(--text); font: 12px var(--mono); touch-action: manipulation; }
 .term-keys button:active { background: var(--wb-hover); }
 .term-keys button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
@@ -1117,6 +1117,9 @@ html.m-land .tl-item { height: 26px; }
 html.m-land .term-keys { flex-direction: row; padding: 3px 4px; }
 html.m-land .term-keys-row { flex: 1; }
 html.m-land .term-keys button { height: 30px; }
+/* phím phụ của editor có ba hàng: giữ xếp chồng (ba hàng nằm ngang thì phím quá hẹp), phím thấp hơn */
+html.m-land .ed-keys { flex-direction: column; }
+html.m-land .ed-keys button { height: 26px; }
 html.m-land .toasts[popover] { inset: auto 10px 10px calc(var(--mnav-w) + 10px); }
 /* ngăn Menu: đầu và chân gọn lại để danh sách có chỗ */
 html.m-land .md-head { padding: 6px 8px 6px 14px; }
