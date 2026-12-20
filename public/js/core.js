@@ -193,12 +193,19 @@ const W = (() => {
     const close = () => isOpen() && box.hidePopover();
     const place = () => {
       const r = input.getBoundingClientRect();
-      const below = innerHeight - r.bottom;
-      box.style.left = `${r.left}px`;
-      box.style.minWidth = `${Math.max(r.width, 320)}px`;
-      box.style.maxWidth = `${Math.max(r.width, 520)}px`;
-      // thiếu chỗ phía dưới thì mở lên trên
-      if (below < 240 && r.top > below) {
+      // điện thoại: không cho rộng quá màn hình; chiều cao theo vùng còn thấy (bàn phím ảo iOS không làm innerHeight nhỏ lại)
+      const vw = document.documentElement.clientWidth || innerWidth;
+      const vh = window.visualViewport?.height || innerHeight;
+      const room = Math.max(160, vw - 16);
+      box.style.minWidth = `${Math.min(Math.max(r.width, 320), room)}px`;
+      box.style.maxWidth = `${Math.min(Math.max(r.width, 520), room)}px`;
+      box.style.left = "8px"; // đo bề rộng khi chưa bị mép phải ép lại
+      box.style.left = `${Math.max(8, Math.min(r.left, vw - 8 - box.offsetWidth))}px`;
+      const below = vh - r.bottom;
+      // thiếu chỗ phía dưới thì mở lên trên; danh sách co lại vừa chỗ còn trống
+      const up = below < 240 && r.top > below;
+      ul.style.maxHeight = `${Math.max(96, Math.min(242, (up ? r.top : below) - (box.offsetHeight - ul.offsetHeight) - 12))}px`;
+      if (up) {
         box.style.top = "auto";
         box.style.bottom = `${innerHeight - r.top + 3}px`;
       } else {
@@ -778,7 +785,7 @@ const W = (() => {
         ].slice(0, 200);
         sel = Math.min(sel, Math.max(0, shown.length - 1));
         list.innerHTML =
-          shown.map((it, i) => `<li class="${i === sel ? "sel" : ""}" data-i="${i}">${it.icon ? `<span class="sg-icon">${it.icon}</span>` : ""}<span class="pl">${it.hl ? `<b class="pl-hl">${esc(it.label.slice(0, it.hl))}</b>${esc(it.label.slice(it.hl))}` : esc(it.label)}</span><span class="pd">${esc(it.detail || "")}</span>${it.hint ? `<kbd>${esc(it.hint)}</kbd>` : ""}</li>`).join("") ||
+          shown.map((it, i) => `<li class="${i === sel ? "sel" : ""}" data-i="${i}">${it.icon ? `<span class="sg-icon">${it.icon}</span>` : ""}<span class="pl">${it.hl ? `<b class="pl-hl">${esc(it.label.slice(0, it.hl))}</b>${esc(it.label.slice(it.hl))}` : esc(it.label)}</span><span class="pd">${esc(it.detail || "")}</span>${it.hint ? `<kbd>${esc(it.hint)}</kbd>` : ""}${it.complete && W.touch() ? `<button class="icon pl-go" data-go="${i}" tabindex="-1" title="Open (like Tab)">›</button>` : ""}</li>`).join("") ||
           `<li class="empty">${allowCustom && q ? "Press Enter to use what you typed" : "No matches"}</li>`;
         list.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
       };
@@ -819,6 +826,15 @@ const W = (() => {
         paint();
       };
       list.onmousedown = (e) => {
+        // điện thoại không có phím Tab: nút › đi vào thư mục (điền đường dẫn để gõ / chọn tiếp)
+        const go = e.target.closest("[data-go]");
+        if (go) {
+          e.preventDefault();
+          input.value = shown[Number(go.dataset.go)].complete;
+          sel = 0;
+          paint();
+          return refresh();
+        }
         const li = e.target.closest("li[data-i]");
         if (li) {
           e.preventDefault();
@@ -870,9 +886,13 @@ const W = (() => {
     const el = $("#ctxmenu");
     el.innerHTML = items.map((it, i) => (it.sep ? `<div class="sep"></div>` : `<button data-i="${i}" class="${it.danger ? "danger" : ""}" ${it.disabled ? "disabled" : ""}><span>${esc(it.label)}</span>${it.key ? `<kbd>${esc(it.key)}</kbd>` : ""}</button>`)).join("");
     el.classList.remove("hidden");
+    // menu dài hơn màn hình (điện thoại) thì cuộn bên trong, không trồi lên khỏi mép trên
+    const vh = window.visualViewport?.height || window.innerHeight;
+    el.style.maxHeight = `${vh - 8}px`;
+    el.style.overflowY = "auto";
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.min(e.clientX, window.innerWidth - r.width - 4)}px`;
-    el.style.top = `${Math.min(e.clientY, window.innerHeight - r.height - 4)}px`;
+    el.style.left = `${Math.max(4, Math.min(e.clientX, window.innerWidth - r.width - 4))}px`;
+    el.style.top = `${Math.max(4, Math.min(e.clientY, vh - r.height - 4))}px`;
     const close = () => {
       el.classList.add("hidden");
       document.removeEventListener("mousedown", outside, true);
@@ -888,6 +908,51 @@ const W = (() => {
     };
     setTimeout(() => document.addEventListener("mousedown", outside, true));
   };
+
+  // iOS không bắn contextmenu khi giữ tay, nên menu chuột phải của Explorer, Git, Browse Files, Database… không mở được.
+  // Giữ ~0,5 giây trên một dòng thì tự bắn contextmenu tại chỗ đó. Android tự bắn sẵn nên chỉ bật trên iOS. Bỏ qua editor,
+  // terminal và ô nhập (đã có cách chọn chữ / menu riêng).
+  const ios = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  if (ios) {
+    let timer = 0;
+    let x0 = 0;
+    let y0 = 0;
+    const cancel = () => clearTimeout(timer);
+    const opts = { passive: true, capture: true };
+    document.addEventListener("touchstart", (e) => {
+      cancel();
+      const t = e.target;
+      if (e.touches.length !== 1 || !(t instanceof Element)) return;
+      if (t.closest(".monaco-editor, .xterm, input, textarea, select, [contenteditable], #ctxmenu, .term-keys, .mnav")) return;
+      ({ clientX: x0, clientY: y0 } = e.touches[0]);
+      timer = setTimeout(() => {
+        const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x0, clientY: y0, button: 2 });
+        // không ai mở menu ở chỗ này thì để nguyên
+        if (t.dispatchEvent(ev)) return;
+        getSelection()?.removeAllRanges();
+        // nhấc tay sau khi giữ vẫn có thể sinh mousedown / click: chặn để không mở luôn dòng vừa giữ hay đóng menu vừa mở
+        const eat = (c) => {
+          c.preventDefault();
+          c.stopImmediatePropagation();
+        };
+        const types = ["mousedown", "mouseup", "click"];
+        for (const type of types) document.addEventListener(type, eat, true);
+        const done = () => {
+          document.removeEventListener("touchend", done, true);
+          document.removeEventListener("touchcancel", done, true);
+          setTimeout(() => types.forEach((type) => document.removeEventListener(type, eat, true)), 400);
+        };
+        document.addEventListener("touchend", done, true);
+        document.addEventListener("touchcancel", done, true);
+      }, 500);
+    }, opts);
+    document.addEventListener("touchmove", (e) => {
+      const p = e.touches[0];
+      if (p && Math.hypot(p.clientX - x0, p.clientY - y0) > 10) cancel();
+    }, opts);
+    document.addEventListener("touchend", cancel, opts);
+    document.addEventListener("touchcancel", cancel, opts);
+  }
 
   // ---------- status bar ----------
   const sbItems = new Map(); // id -> { side, order, html, title, cmd }
@@ -917,6 +982,7 @@ const W = (() => {
         window.require(["vs/editor/editor.main"], () => {
           defineThemes(window.monaco);
           W.setupPython?.(window.monaco);
+          W.emit("monaco", window.monaco);
           resolve(window.monaco);
         }, reject);
       };

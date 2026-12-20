@@ -195,6 +195,9 @@ body.resizing iframe, body.resizing .xterm { pointer-events: none; }
 .term-keys button { height: 34px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--chip-bg); color: var(--text); font: 12px var(--mono); touch-action: manipulation; }
 .term-keys button:active { background: var(--wb-hover); }
 .term-keys button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+/* phím phụ của editor (editor-keys.js), cùng kiểu với terminal nhưng 11 cột */
+.ed-keys .term-keys-row { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+.ed-keys button[data-key=sel] { font: 11.5px var(--sans); }
 .term-area { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .term-group { flex: 1; display: flex; min-width: 0; min-height: 0; }
 .term-group.row { flex-direction: row; }
@@ -941,6 +944,8 @@ html.m .sheet-hint { display: none; }
 html.m body { font-size: 14px; }
 html.m .titlebar, html.m .activitybar, html.m .statusbar, html.m .sash { display: none !important; }
 html.m .wb-body { position: relative; flex-direction: column-reverse; }
+/* mở thẳng index.html (viewport-fit=cover): chừa tai thỏ phía trên / bên phải; trong khung của shell.html các giá trị này là 0 */
+html.m .wb { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 0; }
 html.m .mnav { display: flex; }
 html.m .center { flex: 1; min-height: 0; min-width: 0; }
 /* Claude hiện thì chiếm chỗ của editor + terminal */
@@ -1051,6 +1056,54 @@ html.m .run-table td:nth-child(3)::before { content: "PID "; }
 html.m .run-table td:nth-child(4)::before { content: "Up "; }
 html.m .run-table td:nth-child(5)::before { content: "CPU "; }
 html.m .run-table td:nth-child(6)::before { content: "RAM "; }
+/* hộp thoại: bám mép trên (bàn phím ảo che nửa dưới), cao theo vùng còn thấy; thân cuộn, đầu và chân luôn hiện */
+html.m .modal[open] { display: flex; flex-direction: column; margin: 8px auto auto; max-height: calc(var(--vvh, 100dvh) - 16px); }
+html.m .modal-head { flex: none; padding: 10px 8px 10px 14px; }
+html.m .modal-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.m .modal-head .btn { min-width: 36px; height: 36px; flex: none; }
+html.m .modal-body { flex: 1 1 auto; min-height: 0; max-height: none; padding: 12px 14px; }
+html.m .modal-foot { flex: none; flex-wrap: wrap; padding: 10px 14px; }
+html.m .modal-foot .btn { min-height: 36px; }
+/* thêm dự án: chọn máy một hàng, đường dẫn + Detect một hàng */
+html.m .detect-form select { flex: 1 1 100%; max-width: none; }
+html.m .detect-form input { min-width: 0; }
+html.m .detect-form .btn { flex: none; }
+html.m .suggest { max-width: calc(100vw - 16px); }
+/* hộp chọn file / thư mục / lệnh (W.quickPick): rộng gần hết màn, dòng cao cho dễ chạm, không hiện phím tắt */
+html.m .palette { top: calc(8px + env(safe-area-inset-top)); width: calc(100vw - 16px); }
+html.m .palette input { height: 44px; font-size: 15px; }
+html.m .palette ul { max-height: calc(var(--vvh, 100dvh) - 80px); }
+html.m .palette li { min-height: 40px; padding: 4px 6px 4px 12px; }
+html.m .palette li .pl { flex: 0 1 auto; min-width: 0; max-width: 70%; overflow: hidden; text-overflow: ellipsis; }
+html.m .palette li kbd { display: none; }
+.pl-go { flex: none; min-width: 38px !important; height: 34px !important; margin-left: auto; font-size: 20px; color: var(--muted); }
+/* menu chuột phải (giữ tay trên iOS): mục cao hơn, không vượt khung */
+html.m .ctxmenu { max-width: calc(100vw - 16px); }
+html.m .ctxmenu button { min-height: 38px; align-items: center; font-size: 14px; }
+html.m .ctxmenu kbd { display: none; }
+/* SQL: thanh công cụ xuống hàng thay vì tràn; thanh kéo chia editor / kết quả to hơn cho ngón tay */
+html.m .sql-toolbar { height: auto; flex-wrap: wrap; row-gap: 4px; padding: 4px 8px; }
+html.m .sql-toolbar select { flex: 1 1 calc(50% - 3px); max-width: none; min-width: 0; }
+html.m .sql-sep { display: none; }
+html.m .sql-msg { flex: 1 1 100%; order: 9; }
+html.m .sql-sash { height: 12px; touch-action: none; }
+/* History: ô tìm co lại, các nút xuống hàng */
+html.m .hist-bar { flex-wrap: wrap; row-gap: 4px; padding: 6px 10px; }
+html.m .hist-q { flex: 1 1 160px; width: auto; min-width: 0; height: 32px; }
+html.m .hist-where { flex-basis: 100%; margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* trang dự án: dải tab cuộn ngang, chọn file khai báo gói không tràn */
+html.m main.main .tabs { overflow-x: auto; scrollbar-width: none; }
+html.m main.main .tabs .tab { flex: none; padding: 9px 10px; }
+html.m #manifest-select { min-width: 0 !important; flex: 1 1 100%; max-width: 100%; }
+html.m #pkg-filter { width: 110px !important; }
+html.m .kv { grid-template-columns: minmax(0, 104px) minmax(0, 1fr); }
+html.m .cmd-line { max-width: none; }
+/* Claude Insights: ô lọc / ô kiểm tra không ép rộng tối thiểu */
+html.m .ci-q { min-width: 0; flex: 1 1 100%; }
+html.m .ci-cfg input[name="check"] { width: 100%; }
+html.m .ci-meter { grid-template-columns: 72px 1fr 36px; }
+/* danh sách trong side bar: giữ tay mở menu (iOS) nên tắt hộp gọi ý chép / tra cứu của Safari */
+html.m .sidebar-pane .view-body { -webkit-touch-callout: none; }
 
 /* html.m-land: điện thoại quay ngang, thanh điều hướng thành cột bên trái (chiều cao quý hơn chiều ngang) */
 html.m-land .wb-body { flex-direction: row; }
@@ -1439,3 +1492,16 @@ html.aurora:not(.glass) :is(.wb, .editors) { background: transparent; }
 /* trang tổng quan / dự án: nền trong, thẻ gần như đặc để chữ vẫn rõ */
 html.aurora:not(.glass) .editors > main.main { background: transparent; --panel: rgba(255, 255, 255, 0.86); }
 html.aurora:not(.glass)[data-theme="dark"] .editors > main.main { --panel: rgba(33, 37, 43, 0.86); }
+
+/* màn cảm ứng không có hover: nút của từng dòng luôn hiện (chạm vào dòng là mở file / diff nên không chờ hover được) */
+@media (hover: none) {
+  .scm-row .scm-actions { display: flex; }
+  .scm-sec-head .scm-actions, .hist-row .icon, .fw-row .icon { visibility: visible; }
+  .ssh-row .ssh-actions { display: flex; }
+  .cm-row-actions { opacity: 1; }
+}
+/* ô gợi ý dưới ô nhập (W.attachSuggest): dòng cao cho dễ chạm, bỏ dòng hướng dẫn phím */
+@media (hover: none), (pointer: coarse) {
+  .suggest li { height: 36px; }
+  .suggest-foot { display: none; }
+}

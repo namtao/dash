@@ -137,6 +137,7 @@
             cmdRow("terminal.splitDown", IC.splitDown, "Split down") +
             cmdRow("terminal.toggleKeys", W.ICON.keys, "Extra keys", { hint: store.get("termKeys", W.touch()) ? "On" : "Off" })
         )}
+        ${section("Editor", cmdRow("editor.toggleKeys", W.ICON.keys, "Extra keys", { hint: store.get("editorKeys", true) ? "On" : "Off" }))}
         ${section("Claude", cmdRow("claude.new", IC.plus, "New conversation") + cmdRow("claude.resume", IC.resume, "Resume conversation…") + cmdRow("claude.manager", IC.grid, "Claude Manager") + cmdRow("claude.insights", IC.chart, "Claude Insights"))}
         ${status.trim() ? `<div class="md-sec"><div class="md-sec-title">Status</div><div class="md-status">${status}</div></div>` : ""}
       </div>
