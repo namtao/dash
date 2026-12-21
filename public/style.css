@@ -382,6 +382,7 @@ td .sub { font-size: 12px; color: var(--muted); }
 }
 .toast.error { border-left-color: var(--red); }
 .toast.ok { border-left-color: var(--green); }
+.toast-act { margin-left: 10px; vertical-align: middle; }
 @keyframes slide-in { from { transform: translateY(8px); opacity: 0; } }
 
 .spinner {

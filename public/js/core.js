@@ -28,7 +28,8 @@ const W = (() => {
     showSidebar: L.showSidebar ?? true,
     showPanel: false, // panel (terminal) luôn ẩn khi mở trang, hiện khi mở terminal
     showAux: L.showAux ?? false,
-    view: L.view || "projects",
+    // tab dự án mở ra là thấy Explorer của dự án đó; view Projects chỉ là mặc định của tab Overview
+    view: WS_ID !== "main" && (!L.view || L.view === "projects") ? "explorer" : L.view || "projects",
     panelTab: L.panelTab || "terminal",
   };
   const saveLayout = () => store.set("layout", layout);
@@ -134,7 +135,24 @@ const W = (() => {
     store.set("folder", dir);
     paintFolder();
     if (!silent) W.emit("folder", dir);
+    if (!silent) learnFolder(dir);
   };
+  // Mở một thư mục có dấu hiệu dự án (git, package.json, pyproject…) chưa có trong danh sách: server tự nhận diện
+  // framework, lệnh chạy, env và thêm thành dự án. Toast có nút Undo để bỏ.
+  async function learnFolder(dir) {
+    if (W.isRemote(dir) || !S.config || S.config.projects.some((p) => p.path === dir)) return;
+    const r = await api("POST", "/api/projects/auto", { path: dir }).catch(() => null);
+    if (!r?.created) return;
+    await W.reloadConfig();
+    const p = r.project;
+    const n = p.commands.length;
+    toast(`Added project ${p.name}${n ? ` · ${n} command${n > 1 ? "s" : ""} detected` : ""}`, "ok", 8000, {
+      label: "Undo",
+      run: async () => {
+        if (await guarded(() => api("DELETE", `/api/projects/${encodeURIComponent(p.id)}`), "Project removed")) W.reloadConfig();
+      },
+    });
+  }
   // ssh://<id>/dir hiện thành "Nhãn:/dir"
   const shortPath = (p) => {
     const m = String(p || "").match(/^ssh:\/\/([^/]+)(\/.*)$/);
@@ -1432,9 +1450,25 @@ const W = (() => {
       document.title = `${wsProject.name} — Dash`;
       shell?.setTitle(window, document.title);
       if (!location.hash.startsWith("#/p/")) location.hash = `#/p/${encodeURIComponent(WS_ID)}/commands`;
+      // nhận diện lại khi mở dự án: file cấu hình có lệnh mới (script mới trong package.json…) thì tự thêm
+      api("POST", `/api/projects/${encodeURIComponent(WS_ID)}/refresh`)
+        .then(async (r) => {
+          if (!r.added.length) return;
+          await W.reloadConfig();
+          toast(`New commands detected: ${r.added.join(", ")}`, "ok", 6000);
+        })
+        .catch(() => {});
     } else if (!W.folder) W.folder = W.home;
     if (shell) {
-      shell.subscribe(window, paintWorkspaceTabs);
+      shell.subscribe(window, (st) => {
+        paintWorkspaceTabs(st);
+        // Home điện thoại xếp dự án theo lần mở gần nhất; chỉ cửa sổ Overview ghi để không ghi trùng
+        if (WS_ID === "main" && st.active && st.active !== "main") {
+          const rec = store.get("recentProjects", []).filter((x) => x !== st.active);
+          store.set("recentProjects", [st.active, ...rec].slice(0, 20));
+        }
+        if (WS_ID === "main") window.patchStatus?.();
+      });
       $("#ws-tabs").addEventListener("click", (e) => {
         const x = e.target.closest("[data-ws-close]");
         if (x) return shell.close(x.dataset.wsClose);

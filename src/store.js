@@ -170,6 +170,8 @@ function normalizeProject(p, takenIds) {
     env: normalizeEnv(p.env),
     envVars: normalizeEnvVars(p.envVars),
     commands: (p.commands || []).map((c) => normalizeCommand(c, cmdIds)),
+    // lệnh đã từng tự nhận diện (src/project-learn.js): không thêm lại lệnh user đã xoá
+    ...(Array.isArray(p.seen) ? { seen: [...new Set(p.seen.map(String))].slice(-300) } : {}),
   };
 }
 
@@ -335,6 +337,8 @@ function normalizeConfig(raw, previous = cache) {
     weather: normalizeWeather(raw.weather),
     sports: normalizeSports(raw.sports),
     projects,
+    // thư mục dự án user đã xoá: project-learn không tự thêm lại
+    dismissed: [...new Set((Array.isArray(raw.dismissed) ? raw.dismissed : []).filter((x) => typeof x === "string"))].slice(-500),
   };
 }
 
@@ -455,12 +459,14 @@ function upsertProject(data, existingId) {
   const config = load();
   const others = config.projects.filter((p) => p.id !== existingId);
   const ids = new Set(others.map((p) => p.id));
-  const project = normalizeProject({ ...data, id: existingId || data.id }, ids);
   const idx = config.projects.findIndex((p) => p.id === existingId);
+  // form sửa dự án không gửi "seen": giữ của bản cũ
+  const project = normalizeProject({ ...data, id: existingId || data.id, seen: data.seen ?? config.projects[idx]?.seen }, ids);
   const projects = [...config.projects];
   if (idx >= 0) projects[idx] = project;
   else projects.push(project);
-  save({ ...config, projects });
+  // thêm lại bằng tay: bỏ khỏi danh sách đã xoá
+  save({ ...config, projects, dismissed: (config.dismissed || []).filter((x) => x !== project.path) });
   return project;
 }
 
@@ -479,8 +485,8 @@ function getDatabase(id) {
 
 function deleteProject(id) {
   const config = load();
-  getProject(id);
-  save({ ...config, projects: config.projects.filter((p) => p.id !== id) });
+  const p = getProject(id);
+  save({ ...config, projects: config.projects.filter((x) => x.id !== id), dismissed: [...(config.dismissed || []), p.path] });
 }
 
 function updateSettings(patch) {

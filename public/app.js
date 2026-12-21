@@ -72,11 +72,22 @@ function toLogin() {
 }
 
 // Toast nằm trong top layer (popover) và được đưa lên lại mỗi lần hiện, nên luôn nổi trên modal đang mở
-function toast(msg, type = "info", ms = 3500) {
+// action: { label, run } thêm một nút (vd. Undo) vào cuối toast; bấm là chạy và đóng toast
+function toast(msg, type = "info", ms = 3500, action = null) {
   const box = $("#toasts");
   const el = document.createElement("div");
   el.className = `toast ${type}`;
   el.textContent = msg;
+  if (action) {
+    const b = document.createElement("button");
+    b.className = "btn sm ghost toast-act";
+    b.textContent = action.label;
+    b.onclick = () => {
+      el.remove();
+      action.run();
+    };
+    el.append(b);
+  }
   box.append(el);
   try {
     if (box.matches(":popover-open")) box.hidePopover();
@@ -178,6 +189,7 @@ async function loadInfo() {
   const info = await guarded(() => api("GET", `/api/projects/${id}/info`));
   if (id !== S.sel || !info) return;
   S.info = info;
+  window.W?.paintMobileHead?.();
   if (!S.pkg.manifest || !info.manifests.some((m) => m.id === S.pkg.manifest)) S.pkg.manifest = info.manifests[0]?.id || null;
   renderMain();
 }
@@ -338,6 +350,11 @@ function renderMain() {
     return;
   }
   const p = project();
+  if (isPhone() && !p) {
+    main.innerHTML = phoneHome();
+    afterRender();
+    return;
+  }
   // Một trang: phần trên (thống kê + đang chạy) luôn hiện, phần dưới là lưới dự án hoặc chi tiết dự án đang chọn
   main.innerHTML = `<div class="page">
     ${p ? "" : `<div id="overview-top">${overviewTop()}</div>`}
@@ -352,12 +369,6 @@ function overviewTop() {
   const mem = runs.reduce((a, [, r]) => a + r.rssKB, 0);
   const ports = S.config.projects.flatMap((p) => p.commands.filter((c) => c.port && portOpen(c.port)));
   const nPorts = new Set(ports.map((c) => c.port)).size;
-  // Điện thoại: số liệu gộp thành một dòng, khung "Running" chỉ hiện khi có tiến trình chạy
-  if (isPhone()) {
-    const stat = (v, label, cls = "") => `<span class="ms-item"><b class="${cls}">${v}</b> ${label}</span>`;
-    return `<div class="m-stats">${stat(S.config.projects.length, "projects")}${stat(runs.length, "running", runs.length ? "on" : "")}${stat(nPorts, "ports")}${stat(fmtMem(mem), "RAM")}</div>
-      ${runs.length ? `<div class="card section"><div class="card-head"><h3>Running</h3><div class="btn-group"><button class="btn sm danger" data-action="stop-all">■ Stop all</button></div></div><div id="running-table">${runningTable()}</div></div>` : ""}`;
-  }
   return `<div class="stats">
       <div class="card stat"><div class="label">Projects</div><div class="value">${S.config.projects.length}</div></div>
       <div class="card stat"><div class="label">Running processes</div><div class="value" style="color:var(--green)">${runs.length}</div></div>
@@ -382,6 +393,108 @@ function projectsGrid() {
         ? `<div class="grid">${projects.map(projectCard).join("")}</div>`
         : `<div class="card empty">No projects yet. <a href="#" data-action="add-project">Add a project</a> or <a href="#" data-action="scan">scan a folder</a>.</div>`
     }`;
+}
+
+// ---------- Home điện thoại ----------
+// Thay Overview trên html.m: ô tìm, mục Active (tiến trình đang chạy), danh sách dự án gọn theo lần mở gần nhất.
+const recentProjects = () => store.get("recentProjects", []);
+const mainCommand = (p) => p.commands.find((c) => c.background) || p.commands[0];
+const setHtml = (el, html) => {
+  if (el && el._html !== html) {
+    el.innerHTML = html;
+    el._html = html;
+  }
+};
+
+function phoneHome() {
+  return `<div class="page hm">
+    <div class="hm-search"><input id="m-search" type="search" enterkeyhint="go" placeholder="Search projects or type a folder path" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(S.filter)}" /></div>
+    <div id="hm-active"></div>
+    <div id="hm-projects"></div>
+  </div>`;
+}
+
+function homeActive() {
+  const runs = Object.entries(S.status.runs).filter(([, r]) => r.running);
+  if (!runs.length) return "";
+  const cards = runs
+    .map(([key, r]) => {
+      const [pid, cid] = key.split("/");
+      const p = project(pid);
+      const c = p?.commands.find((x) => x.id === cid);
+      const task = cid === TASK;
+      const url = !task && c?.port && portOpen(c.port) ? c.url || `http://${location.hostname}:${c.port}` : "";
+      return `<div class="hm-run">
+        <div class="hm-run-main" data-action="open-project" data-id="${esc(pid)}">
+          <b>${esc(p?.name || pid)}</b>
+          <span>${esc(r.label || c?.name || cid)} · <span data-since="${r.startedAt}"></span></span>
+        </div>
+        ${url ? `<button class="hm-btn" data-action="open-url" data-url="${esc(url)}" title="Open web" aria-label="Open web">↗</button>` : ""}
+        ${task ? "" : `<button class="hm-btn" data-action="cmd-restart" data-pid="${esc(pid)}" data-cid="${esc(cid)}" title="Restart" aria-label="Restart">↻</button>`}
+        <button class="hm-btn danger" data-action="${task ? "task-stop" : "cmd-stop"}" data-pid="${esc(pid)}" data-cid="${esc(cid)}" title="Stop" aria-label="Stop">■</button>
+      </div>`;
+    })
+    .join("");
+  return `<div class="hm-title"><h3>Active</h3><span class="chip green">${runs.length}</span><button class="btn sm danger" data-action="stop-all">■ Stop all</button></div>${cards}`;
+}
+
+// Dự án mở gần nhất lên đầu (store recentProjects), còn lại theo byActivity
+function homeProjects() {
+  const rec = recentProjects();
+  const rank = (p) => (rec.includes(p.id) ? rec.indexOf(p.id) : rec.length);
+  const list = byActivity(S.config.projects.filter((p) => matches(p, S.filter)));
+  return list.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map((x) => x.p);
+}
+
+function homeProjectList() {
+  const list = homeProjects();
+  const rows = list
+    .map((p) => {
+      const n = runningCount(p);
+      const main = mainCommand(p);
+      const btn = !main
+        ? ""
+        : isRunning(keyOf(p.id, main.id))
+          ? `<button class="hm-btn danger" data-action="cmd-stop" data-pid="${esc(p.id)}" data-cid="${esc(main.id)}" title="Stop ${esc(main.name)}" aria-label="Stop ${esc(main.name)}">■</button>`
+          : `<button class="hm-btn ok" data-action="cmd-start" data-pid="${esc(p.id)}" data-cid="${esc(main.id)}" title="Start ${esc(main.name)}" aria-label="Start ${esc(main.name)}">▶</button>`;
+      return `<div class="hm-proj" data-action="open-project" data-id="${esc(p.id)}">
+        <span class="dot ${n ? "on" : ""}"></span><span class="hm-pname">${esc(p.name)}</span>${p.tags[0] ? `<span class="chip">${esc(p.tags[0])}</span>` : ""}${btn}
+      </div>`;
+    })
+    .join("");
+  const empty = S.filter
+    ? `<div class="hm-empty">No project matches. Press Enter on a path starting with / or ~ to open a folder.</div>`
+    : `<div class="hm-empty">No projects yet. Type a folder path (starting with / or ~) above and press Enter.</div>`;
+  return `<div class="hm-title"><h3>Projects</h3><span class="muted">${list.length}${S.filter ? ` / ${S.config.projects.length}` : ""}</span></div>${rows || empty}`;
+}
+
+// Vẽ lại Active + Projects tại chỗ (ô tìm giữ nguyên để không mất focus); uptime chỉ đổi chữ, không thay nút
+function paintHome() {
+  if (!S.config || !$("#hm-active")) return;
+  setHtml($("#hm-active"), homeActive());
+  setHtml($("#hm-projects"), homeProjectList());
+  for (const el of $$("[data-since]")) el.textContent = fmtDuration(Date.now() - Number(el.dataset.since));
+}
+
+// Enter trong ô tìm: chuỗi bắt đầu bằng / hoặc ~ là đường dẫn thư mục. Đã là dự án thì mở tab dự án, chưa thì đặt làm thư mục
+// hiện tại (W.setFolder tự thêm thành dự án nếu nhận ra được)
+function homeOpenPath(raw) {
+  const t = raw.trim();
+  if (!/^[/~]/.test(t)) return false;
+  if (/^~[^/]/.test(t)) return false;
+  const dir = (t.startsWith("~") ? W.home + t.slice(1) : t).replace(/(.)\/+$/, "$1");
+  const p = S.config.projects.find((x) => x.path === dir);
+  if (p) W.openWorkspace(p.id);
+  else {
+    W.setFolder(dir);
+    toast(`Opened folder ${W.shortPath(dir)}`, "ok");
+  }
+  S.filter = "";
+  const input = $("#m-search");
+  if (input) input.value = "";
+  renderSidebar();
+  paintHome();
+  return true;
 }
 
 function runningTable() {
@@ -884,6 +997,8 @@ function patchStatus() {
   window.W?.paintWorkspaceTabs?.();
   renderSidebar();
   const p = project();
+  window.W?.paintMobileHead?.();
+  if (isPhone() && !p) return paintHome();
   // phần trên và lưới dự án không có ô nhập: vẽ lại để số liệu luôn mới
   const top = $("#overview-top");
   if (top && S.config) {
@@ -1179,7 +1294,11 @@ document.addEventListener("submit", async (e) => {
 });
 
 document.addEventListener("input", (e) => {
-  if (e.target.id === "search") {
+  if (e.target.id === "m-search") {
+    S.filter = e.target.value;
+    renderSidebar();
+    paintHome();
+  } else if (e.target.id === "search") {
     S.filter = e.target.value;
     renderSidebar();
     if (!S.sel) renderMain();
@@ -1222,7 +1341,21 @@ async function runShell() {
   mountLog();
 }
 
+// cửa sổ đổi cỡ qua ngưỡng điện thoại (mobile.js đặt lại html.m): vẽ lại Home / Overview cho đúng kiểu
+let wasPhone = isPhone();
+window.addEventListener("resize", () =>
+  requestAnimationFrame(() => {
+    if (isPhone() === wasPhone) return;
+    wasPhone = isPhone();
+    if (S.config) renderMain();
+  }),
+);
+
 document.addEventListener("keydown", (e) => {
+  if (e.target.id === "m-search") {
+    if (e.key === "Enter" && homeOpenPath(e.target.value)) e.target.blur();
+    return;
+  }
   if (e.target.id === "shell-cmd") {
     const hist = store.get(`hist:${S.sel}`, []);
     if (e.key === "Enter") runShell();

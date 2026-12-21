@@ -11,6 +11,7 @@ const runner = require("./src/process-runner");
 const pyenv = require("./src/python-env");
 const packages = require("./src/package-manager");
 const detector = require("./src/project-detect");
+const learn = require("./src/project-learn");
 const system = require("./src/system-tools");
 const terminals = require("./src/terminals");
 const history = require("./src/history");
@@ -192,6 +193,8 @@ route("GET", "/api/system", () => ({ ...system.systemInfo(), configPath: store.C
 
 // ---------- Dự án ----------
 route("POST", "/api/projects", async (req) => store.upsertProject(await readBody(req)));
+route("POST", "/api/projects/auto", async (req) => learn.autoAdd((await readBody(req)).path || ""));
+route("POST", "/api/projects/:id/refresh", (req, { id }) => learn.refresh(id));
 route("PUT", "/api/projects/:id", async (req, { id }) => {
   store.getProject(id);
   return store.upsertProject(await readBody(req), id);

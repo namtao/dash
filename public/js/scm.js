@@ -83,6 +83,9 @@
     const btn = $(".scm-commit-btn", root);
     btn.disabled = busy;
     btn.textContent = st.staged.length ? `✓ Commit (${st.staged.length})` : "✓ Commit all";
+    const push = $(".scm-push", root);
+    push.disabled = busy;
+    push.textContent = st.ahead ? `↑ Push ${st.ahead}` : "↑ Push";
     markActive();
   }
 
@@ -276,7 +279,7 @@
     body.innerHTML = `<div class="scm-commit">
         <button class="scm-branch" data-scm="checkout" title="Switch branch"></button>
         <div class="scm-msg-wrap"><textarea class="scm-msg" rows="3" placeholder="Message (Ctrl+Enter to commit)"></textarea><button class="icon scm-ai" data-scm="ai-msg" title="Write the message with Claude Haiku (${esc(W.keyFor("scm.aiMessage") || "")})">${W.ICON.sparkle}</button></div>
-        <div class="scm-commit-row"><button class="btn primary sm scm-commit-btn" data-scm="commit">✓ Commit</button><button class="btn sm" data-scm="commit-menu" title="More commit actions">▾</button></div>
+        <div class="scm-commit-row"><button class="btn primary sm scm-commit-btn" data-scm="commit">✓ Commit</button><button class="btn sm scm-push" data-scm="push" title="Push">↑ Push</button><button class="btn sm" data-scm="commit-menu" title="More commit actions">▾</button></div>
       </div><div class="scm-body"></div>`;
     const msg = $(".scm-msg", body);
     msg.addEventListener("keydown", (e) => {

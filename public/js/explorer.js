@@ -621,7 +621,7 @@
     // Trang HTML chạy trong iframe sandbox không có allow-same-origin: script của trang không chạm được vào Dash
     const previewEl = isHtml ? `<iframe class="html-preview hidden" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer" title="HTML preview"></iframe>` : `<div class="md-preview md-body hidden"></div>`;
     host.innerHTML = `<div class="crumbs"><span class="crumb-path">${esc(W.shortPath(p))}</span><span class="crumb-actions">
-        ${isMd || isHtml ? `<button class="btn sm ghost" data-e="preview" title="Toggle ${isMd ? "Markdown" : "HTML"} preview (${esc(W.keyFor("markdown.preview") || "")})">Preview</button>` : ""}
+        ${isMd || isHtml ? `<button class="btn sm ghost" data-e="preview" title="Toggle ${isMd ? "Markdown" : "HTML"} preview beside the source (${esc(W.keyFor("markdown.preview") || "")})">Preview</button><button class="btn sm ghost" data-e="preview-only" title="Show only the ${isMd ? "Markdown" : "HTML"} preview, hide the source">Preview only</button>` : ""}
         <button class="btn sm ghost" data-e="format" title="Format document (Shift+Alt+F)">Format</button>
         <button class="btn sm ghost ro-btn" data-e="ro" title="Toggle read-only">${W.ICON.lock}</button></span></div>
       <div class="code-split"><div class="code-editor"><div class="loading"><span class="spinner"></span></div></div>${previewEl}</div>`;
@@ -668,7 +668,8 @@
       return n + (y1 > y0 ? Math.min(1, Math.max(0, (top - y0) / (y1 - y0))) : 0);
     };
     const syncPreview = () => {
-      if (!isMd || !st.preview || !st.editor || performance.now() < mute.editor) return;
+      // chỉ xem preview: editor ẩn, không có vị trí để căn theo
+      if (!isMd || st.preview !== "split" || !st.editor || performance.now() < mute.editor) return;
       const ed = st.editor;
       const top = ed.getScrollTop();
       const atEnd = top > 0 && top + ed.getLayoutInfo().height >= ed.getScrollHeight() - 2;
@@ -676,7 +677,7 @@
       preview.scrollTop = atEnd ? preview.scrollHeight : mapScroll("line", "top", editorLine());
     };
     const syncEditor = () => {
-      if (!isMd || !st.preview || !st.editor || performance.now() < mute.preview) return;
+      if (!isMd || st.preview !== "split" || !st.editor || performance.now() < mute.preview) return;
       const ed = st.editor;
       const top = preview.scrollTop;
       const atEnd = top > 0 && top >= preview.scrollHeight - preview.clientHeight - 2;
@@ -771,7 +772,9 @@
       st.editor.onDidChangeCursorSelection(() => W.active?.inst === inst && paintFileStatus());
       paintRo();
       lintModel(st, p);
-      if ((isMd || isHtml) && store.get(previewKey, false)) inst.togglePreview();
+      // previewKey: false | "split" | "only" (bản cũ lưu true = split)
+      const pv = store.get(previewKey, false);
+      if ((isMd || isHtml) && pv) inst.togglePreview(pv === "only" ? "only" : "split");
       st.editor.focus();
     })();
     host.addEventListener("click", (e) => {
@@ -779,7 +782,8 @@
       if (!b) return;
       if (b.dataset.e === "format") inst.format();
       if (b.dataset.e === "ro") inst.toggleReadonly();
-      if (b.dataset.e === "preview") inst.togglePreview();
+      if (b.dataset.e === "preview") inst.togglePreview("split");
+      if (b.dataset.e === "preview-only") inst.togglePreview("only");
     });
     const inst = {
       path: p,
@@ -797,15 +801,20 @@
         paintRo();
         toast(st.readonly ? `${W.base(p)} is read-only` : `${W.base(p)} is editable`, "ok", 1200);
       },
-      togglePreview() {
+      // mode "split": source + preview cạnh nhau; "only": chỉ preview (ẩn source). Bấm lại đúng chế độ đang bật thì tắt preview.
+      togglePreview(mode = "split") {
         if (!isMd && !isHtml) return;
-        st.preview = !st.preview;
+        const was = st.preview;
+        st.preview = st.preview === mode ? false : mode;
         store.set(previewKey, st.preview);
         preview.classList.toggle("hidden", !st.preview);
-        host.classList.toggle("with-preview", st.preview);
-        $("[data-e=preview]", host)?.classList.toggle("on", st.preview);
-        paintPreview();
+        host.classList.toggle("with-preview", Boolean(st.preview));
+        host.classList.toggle("preview-only", st.preview === "only");
+        $("[data-e=preview]", host)?.classList.toggle("on", st.preview === "split");
+        $("[data-e=preview-only]", host)?.classList.toggle("on", st.preview === "only");
+        if (!was || !st.preview) paintPreview();
         st.editor?.layout();
+        if (was === "only" && st.preview !== "only") resync();
       },
       async save(force = false, { auto = false } = {}) {
         if (!st.model) return true;
@@ -1050,6 +1059,7 @@
   W.command("file.toggleReadonly", "File: toggle read-only", () => activeFile()?.toggleReadonly?.(), "");
   W.command("file.format", "File: format document", () => activeFile()?.format?.(), "Shift+Alt+F", { when: () => W.notTerm() && W.active?.persist?.kind === "file" });
   W.command("markdown.preview", "Toggle Markdown / HTML preview", () => activeFile()?.togglePreview?.(), "Ctrl+Shift+V", { when: W.notTerm });
+  W.command("markdown.previewOnly", "Toggle Markdown / HTML preview only (hide source)", () => activeFile()?.togglePreview?.("only"), undefined, { when: W.notTerm });
   W.command("editor.nextProblem", "File: go to next problem", () => activeFile()?.editor?.()?.getAction("editor.action.marker.next")?.run(), "F8", { when: W.notTerm });
   W.on("folder", () => {
     cache.clear();

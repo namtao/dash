@@ -12,36 +12,11 @@ A local workspace for the projects on this machine, meant to replace a separate 
 - a database client for PostgreSQL, MySQL/MariaDB, SQL Server and SQLite, with backup and restore;
 - the project dashboard: commands, processes, logs, Python envs and packages, for local and SSH projects.
 
-It works on phones too: the side bar and Claude open as overlays and the activity bar moves to the bottom. On phones, the ✎ button next to **Views** in the Menu lets you choose which items sit on it (up to 5, e.g. Browse Files or Source Control) and move them up or down, in the same order as the desktop activity bar. On iPhone and iPad, touch and hold a row (Explorer, Source Control, Browse Files, Database, a tab…) to open the menu a right click opens on a computer; the buttons that appear on hover on a computer (stage, discard, SSH connect…) are always shown on touch screens. In the folder and file pickers, › opens a folder the way Tab does.
+It works on phones too: the side bar and Claude open as overlays, and a header with the project name and branch, a run button and a **⋯** menu sits on top. The **Home** screen lists your projects, with search, the running commands (restart, stop, open) and a folder path box. The bottom nav bar has Home, Claude, Terminal, Files and Changes; **⋯** opens a bottom sheet with everything else (go to file, commands, project settings, SSH, Database, theme…). **Edit nav bar** in that sheet lets you choose which items sit on the bar (up to 5, e.g. Browse Files or Source Control) and move them up or down, in the same order as the desktop activity bar. In **Changes**, each file is a card with large stage, unstage and discard buttons, and the commit box with Commit and Push stays at the bottom. On iPhone and iPad, touch and hold a row (Explorer, Source Control, Browse Files, Database, a tab…) to open the menu a right click opens on a computer; the buttons that appear on hover on a computer (stage, discard, SSH connect…) are always shown on touch screens. In the folder and file pickers, › opens a folder the way Tab does.
 
-The layout follows VS Code, and the dark theme is One Dark Pro Darker. A light theme is one click away (☀ / ☾ in the title bar, **Theme** in the phone Menu).
+The layout follows VS Code, and the dark theme is One Dark Pro Darker. A light theme is one click away (☀ / ☾ in the title bar, **Theme** in the phone ⋯ menu).
 
 ![Dash overview: running processes and project cards](docs/screenshots/overview-dark.webp)
-
-## Screenshots
-
-The screenshots use demo projects and placeholder hosts. Every screen comes in both themes.
-
-### Desktop
-
-| | Dark | Light |
-|---|---|---|
-| **Overview**: all projects, running processes, ports and memory | ![Overview, dark](docs/screenshots/overview-dark.webp) | ![Overview, light](docs/screenshots/overview-light.webp) |
-| **Project**: commands, process stats and live logs | ![Project dashboard, dark](docs/screenshots/project-dark.webp) | ![Project dashboard, light](docs/screenshots/project-light.webp) |
-| **Explorer, editor and terminals** (split panes) | ![Editor and terminal, dark](docs/screenshots/editor-terminal-dark.webp) | ![Editor and terminal, light](docs/screenshots/editor-terminal-light.webp) |
-| **Source Control**: changes and side-by-side diff | ![Source Control, dark](docs/screenshots/source-control-dark.webp) | ![Source Control, light](docs/screenshots/source-control-light.webp) |
-| **Database**: schema tree, SQL editor and results | ![Database, dark](docs/screenshots/database-dark.webp) | ![Database, light](docs/screenshots/database-light.webp) |
-| **Search** in the current folder | ![Search, dark](docs/screenshots/search-dark.webp) | ![Search, light](docs/screenshots/search-light.webp) |
-| **Browse Files**: this machine and SSH hosts, with the CSV viewer | ![Browse Files, dark](docs/screenshots/browse-files-dark.webp) | ![Browse Files, light](docs/screenshots/browse-files-light.webp) |
-| **Markdown** with live preview | ![Markdown preview, dark](docs/screenshots/markdown-dark.webp) | ![Markdown preview, light](docs/screenshots/markdown-light.webp) |
-| **Settings** and SSH profiles | ![Settings, dark](docs/screenshots/settings-dark.webp) | ![Settings, light](docs/screenshots/settings-light.webp) |
-
-### Phone
-
-| | Overview | Terminal | Explorer | Diff | Menu |
-|---|---|---|---|---|---|
-| **Dark** | ![Phone overview, dark](docs/screenshots/mobile-overview-dark.webp) | ![Phone terminal, dark](docs/screenshots/mobile-terminal-dark.webp) | ![Phone explorer, dark](docs/screenshots/mobile-explorer-dark.webp) | ![Phone diff, dark](docs/screenshots/mobile-diff-dark.webp) | ![Phone menu, dark](docs/screenshots/mobile-menu-dark.webp) |
-| **Light** | ![Phone overview, light](docs/screenshots/mobile-overview-light.webp) | ![Phone terminal, light](docs/screenshots/mobile-terminal-light.webp) | ![Phone explorer, light](docs/screenshots/mobile-explorer-light.webp) | ![Phone diff, light](docs/screenshots/mobile-diff-light.webp) | ![Phone menu, light](docs/screenshots/mobile-menu-light.webp) |
 
 ## Install and run
 
@@ -190,7 +165,7 @@ The **current folder** is shared within a window: Explorer, Source Control, Hist
 - **Viewers**: images, audio and video (mp3, wav, ogg, m4a, flac, mp4, webm, mov…; streamed with seeking, any size, also over SSH), PDF, CSV/TSV (as a table), Word `.docx`, and Excel `.xlsx` (one tab per sheet) where cells can be edited: double-click or type, Tab / Enter move, paste a block copied from a spreadsheet, Ctrl+S saves. Saving rewrites the workbook with ExcelJS, so charts, pivot tables, images and macros can be lost; new formulas are calculated when Excel opens the file. CSV and SVG can also be edited as text. Markdown and HTML files have a live **Preview** beside the editor (Ctrl+Shift+V). HTML from Markdown and Word files is sanitized; HTML pages run in a sandboxed frame with no access to Dash, and their relative CSS, JS and images load from the file's folder.
 - **Format** (Shift+Alt+F): built in for JSON, CSS, HTML, JavaScript and TypeScript; prettier for YAML, Markdown, GraphQL, SCSS and Less; sql-formatter for SQL; and, when installed, ruff or black (Python), shfmt (shell), gofmt, rustfmt, clang-format, stylua and taplo.
 - **Problems**: JavaScript and TypeScript are type-checked as in VS Code (undefined names, wrong types, wrong arguments; missing modules are ignored because the editor does not read `node_modules`), and JSON, CSS and HTML are validated. Python is checked for syntax errors, undefined names and unused imports with the standard library (`src/python-check.py`); shell with `bash -n`, YAML with prettier's parser, Go with `gofmt -e`. When ruff, shellcheck or yamllint are installed (e.g. `sudo pacman -S ruff shellcheck yamllint`), Dash uses them instead for many more rules. Errors are underlined in the editor, and the **Problems** tab in the bottom panel (Ctrl+Shift+M, or click the ⊗ ⚠ counter in the status bar) lists them for every open file; click one to jump to its line and column. F8 jumps to the next problem.
-- On phones and tablets a key bar appears under the editor while it has the cursor: Esc, Tab, Ctrl, arrows, Home / End, Undo / Redo, Select all, Cut / Copy / Paste, Find and the symbols buried in the touch keyboard (`{ } [ ] < > | = _ \ ( ) ; ' "` and the backtick). **Sel** lets one finger drag to select (a tap selects a word), makes the arrows, Home and End extend the selection and Tab outdent. **Ctrl** applies to the next key, from the bar or the keyboard: Ctrl then `c`, `x`, `v`, `a`, `z`, `y`, `s`, `f`, `h`, `d`, `/`, `g`, `[` or `]` work as on a computer. Copy and Cut with nothing selected take the whole line. "Editor: show / hide extra keys" (also in the phone Menu) turns it off.
+- On phones and tablets a key bar appears under the editor while it has the cursor: Esc, Tab, Ctrl, arrows, Home / End, Undo / Redo, Select all, Cut / Copy / Paste, Find and the symbols buried in the touch keyboard (`{ } [ ] < > | = _ \ ( ) ; ' "` and the backtick). **Sel** lets one finger drag to select (a tap selects a word), makes the arrows, Home and End extend the selection and Tab outdent. **Ctrl** applies to the next key, from the bar or the keyboard: Ctrl then `c`, `x`, `v`, `a`, `z`, `y`, `s`, `f`, `h`, `d`, `/`, `g`, `[` or `]` work as on a computer. Copy and Cut with nothing selected take the whole line. "Editor: show / hide extra keys" (also in the phone ⋯ menu) turns it off.
 - **Read-only**: the lock in the editor bar, the status bar or the Explorer menu makes a file read-only, as the VS Code "read-only" extensions do. Dash remembers it per file.
 - The status bar shows the size of the open file.
 - **Generate file tree** (Explorer menu on a folder) produces a text tree you can copy, leaving out `.git`, `node_modules` and similar folders.
