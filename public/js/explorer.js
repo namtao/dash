@@ -35,11 +35,13 @@
       return `<div class="tree-row faint" style="padding-left:${8 + depth * 12}px">${esc(e.message)}</div>`;
     }
     let html = "";
+    // màn cảm ứng: dòng kéo được thì iOS giữ tay là nhấc dòng lên để kéo (touchcancel), menu giữ tay không mở được
+    const drag = !W.touch();
     for (const it of items) {
       const full = join(dir, it.name);
       const isOpen = it.dir && open.has(full);
       const mark = gitMarks.get(full) || (it.dir && [...gitMarks.keys()].some((k) => k.startsWith(full + "/")) ? "•" : "");
-      html += `<div class="tree-row ${it.dir ? "dir" : "file"} ${it.dim ? "dim" : ""} ${isIgnored(full) ? "git-ignored" : ""} ${selected === full ? "sel" : ""} ${mark ? `git-${mark === "•" ? "dot" : mark}` : ""}" data-path="${esc(full)}" data-dir="${it.dir ? 1 : 0}" style="padding-left:${8 + depth * 12}px" draggable="true">
+      html += `<div class="tree-row ${it.dir ? "dir" : "file"} ${it.dim ? "dim" : ""} ${isIgnored(full) ? "git-ignored" : ""} ${selected === full ? "sel" : ""} ${mark ? `git-${mark === "•" ? "dot" : mark}` : ""}" data-path="${esc(full)}" data-dir="${it.dir ? 1 : 0}" style="padding-left:${8 + depth * 12}px" draggable="${drag}">
         <span class="twisty">${it.dir ? (isOpen ? "▾" : "▸") : ""}</span>${it.dir ? W.folderIcon(it.name, isOpen) : W.fileIcon(it.name)}<span class="fname">${esc(it.name)}</span>${mark ? `<span class="gmark">${mark === "•" ? "•" : mark}</span>` : ""}</div>`;
       if (isOpen) html += await renderDir(full, depth + 1);
     }
