@@ -352,17 +352,44 @@ async function history(cwd) {
     .map((x) => ({ sessionId: x.sessionId, title: x.customTitle || x.summary || x.firstPrompt || x.sessionId, lastModified: x.lastModified }));
 }
 
+// Danh sách model lấy từ claude CLI đã cài (supportedModels): CLI cập nhật thì có model mới, không cần sửa Dash.
+// Chỉ khởi động CLI để đọc danh sách, không gửi prompt nên không tốn token. Lỗi thì dùng danh sách alias.
+const MODELS_TTL = 10 * 60 * 1000;
+const FALLBACK_MODELS = [
+  { value: "opus", label: "Opus" },
+  { value: "sonnet", label: "Sonnet" },
+  { value: "haiku", label: "Haiku" },
+];
+const modelsCache = { list: null, at: 0, inflight: null };
+
+async function fetchModels() {
+  const { query } = await loadSdk();
+  async function* idle() {
+    await new Promise(() => {});
+  }
+  const q = query({ prompt: idle(), options: { cwd: os.homedir(), pathToClaudeCodeExecutable: claudeBinary(), settingSources: ["user"] } });
+  try {
+    const rows = await Promise.race([q.supportedModels(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]);
+    // Dòng "default" của CLI trùng với lựa chọn "" (theo settings) của Dash
+    return rows.filter((m) => m.value && m.value !== "default").map((m) => ({ value: m.value, label: m.displayName || m.value, resolved: m.resolvedModel || m.value, description: m.description || "" }));
+  } finally {
+    try {
+      q.close();
+    } catch {}
+  }
+}
+
 async function models() {
-  return [
-    { value: "", label: "Default (from Claude settings)" },
-    { value: "opus", label: "Opus" },
-    { value: "sonnet", label: "Sonnet" },
-    { value: "haiku", label: "Haiku" },
-    { value: "claude-fable-5-1", label: "Fable 5.1" },
-    { value: "claude-opus-5-5", label: "Opus 5.5" },
-    { value: "claude-sonnet-5-5", label: "Sonnet 5.5" },
-    { value: "claude-haiku-5-5", label: "Haiku 5.5" },
-  ];
+  if (!modelsCache.list || Date.now() - modelsCache.at > MODELS_TTL) {
+    modelsCache.inflight ||= fetchModels()
+      .then((list) => {
+        if (list.length) Object.assign(modelsCache, { list, at: Date.now() });
+      })
+      .catch(() => {})
+      .finally(() => (modelsCache.inflight = null));
+    await modelsCache.inflight;
+  }
+  return [{ value: "", label: "Default (from Claude settings)" }, ...(modelsCache.list || FALLBACK_MODELS)];
 }
 
 module.exports = { claudeBinary, usage, start, send, answer, interrupt, configure, close, list, transcript, history, models, on: (fn) => listeners.add(fn), off: (fn) => listeners.delete(fn) };

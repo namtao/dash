@@ -374,7 +374,10 @@
     for (const x of list) x.el.classList.toggle("busy", Boolean(x.info.busy));
     const s = sessions.get(current);
     const model = $(".cl-model", root);
-    model.innerHTML = models.map((m) => `<option value="${esc(m.value)}" ${(s?.info.model || W.ws().claudeModel || "") === m.value ? "selected" : ""}>${esc(m.label)}</option>`).join("") + (s?.info.model && !models.some((m) => m.value === s.info.model) ? `<option selected value="${esc(s.info.model)}">${esc(s.info.model)}</option>` : "");
+    // Phiên đang chạy báo id đầy đủ (claude-opus-5-5): khớp với alias trỏ tới nó (opus) nếu không có dòng trùng hẳn
+    const cur = s?.info.model || W.ws().claudeModel || "";
+    const sel = models.find((m) => m.value === cur) || (cur && models.find((m) => m.resolved === cur));
+    model.innerHTML = models.map((m) => `<option value="${esc(m.value)}" title="${esc(m.description || "")}" ${m === sel ? "selected" : ""}>${esc(m.label)}</option>`).join("") + (cur && !sel ? `<option selected value="${esc(cur)}">${esc(cur)}</option>` : "");
     $(".cl-mode", root).innerHTML = MODES.map(([v, l]) => `<option value="${v}" ${(s?.info.permissionMode || W.ws().claudePermissionMode) === v ? "selected" : ""}>${l}</option>`).join("");
     $(".cl-stop", root).classList.toggle("hidden", !s?.info.busy);
     $(".cl-send", root).classList.toggle("hidden", Boolean(s?.info.busy));
