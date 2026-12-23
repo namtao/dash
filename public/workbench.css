@@ -370,7 +370,7 @@ html.m .fm-hint { display: none; }
 .scm-branch:hover { color: var(--text); }
 .scm-msg { width: 100%; resize: vertical; min-height: 54px; font: 12.5px var(--sans); background: var(--wb-input); }
 .scm-commit-row { display: flex; gap: 4px; }
-.scm-commit-btn { flex: 1; }
+.scm-push { flex: 1; }
 .scm-body { flex: 1; overflow: auto; display: flex; flex-direction: column; }
 /* Commits thu gọn: đầu mục dồn xuống đáy khung, luôn thấy kể cả khi danh sách thay đổi dài */
 .scm-log.collapsed { margin-top: auto; position: sticky; bottom: 0; background: var(--wb-side); border-top: 1px solid var(--wb-border); }
@@ -1530,8 +1530,7 @@ html.aurora:not(.glass)[data-theme="dark"] .editors > main.main { --panel: rgba(
   .cm-row-actions { opacity: 1; }
 }
 /* Changes trên điện thoại: mỗi file là một thẻ hai dòng (tên đậm / thư mục mờ), nút ≥40px;
-   ô commit + nút Commit & Push (thay nút Commit; commit riêng / push riêng ở menu ▾) xuống đáy view, nằm trong tầm ngón cái */
-.scm-push { display: none; }
+   ô commit + nút Commit & Push (commit riêng / push riêng ở menu ▾) xuống đáy view, nằm trong tầm ngón cái */
 html.m .scm-commit:not(.hidden) { display: contents; }
 html.m .scm-branch { order: 0; padding: 6px 14px; min-height: 40px; }
 html.m .scm-body { order: 1; padding: 0 8px 8px; gap: 6px; }
@@ -1542,8 +1541,6 @@ html.m .scm-ai { top: 10px; right: 12px; width: 40px; height: 40px; }
 html.m .scm-ai svg { width: 18px; height: 18px; }
 html.m .scm-commit-row { order: 3; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--wb-side); gap: 8px; }
 html.m .scm-commit-row .btn { min-height: 44px; padding: 0 14px; }
-html.m .scm-commit-btn { display: none; }
-html.m .scm-push { display: inline-flex; flex: 1; align-items: center; justify-content: center; }
 html.m-land .scm-msg { min-height: 36px; height: 36px; }
 html.m-land .scm-ai { top: 8px; height: 36px; }
 html.m-land .scm-commit-row { padding-top: 4px; padding-bottom: 4px; }
