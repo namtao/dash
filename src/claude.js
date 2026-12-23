@@ -109,6 +109,9 @@ function noteRateLimit(info) {
 const sessions = new Map(); // id -> session
 const listeners = new Set();
 let seq = 0;
+// Id có mã riêng của lần chạy này: server khởi động lại mà đánh số từ đầu thì trình duyệt còn mở nhầm phiên / thẻ xin quyền cũ với cái mới
+const RUN = Date.now().toString(36);
+const nextId = (kind) => `${kind}${RUN}-${++seq}`;
 // Mỗi sự kiện mang theo workspace (cửa sổ) sở hữu phiên để trình duyệt lọc
 const emit = (payload) => {
   const ws = payload.ws || sessions.get(payload.id)?.ws;
@@ -168,7 +171,7 @@ async function start(opts = {}) {
   const ws = store.load().workspace;
   const cwd = opts.cwd && fs.existsSync(opts.cwd) ? path.resolve(opts.cwd) : os.homedir();
   const s = {
-    id: `c${++seq}`,
+    id: nextId("c"),
     ws: String(opts.ws || "main"),
     cwd,
     title: opts.title || path.basename(cwd),
@@ -209,7 +212,7 @@ async function start(opts = {}) {
     allowDangerouslySkipPermissions: s.permissionMode === "bypassPermissions",
     canUseTool: (toolName, input, { signal, suggestions, decisionReason, blockedPath }) =>
       new Promise((resolve) => {
-        const requestId = `p${++seq}`;
+        const requestId = nextId("p");
         const request = { requestId, toolName, input, suggestions: suggestions || [], reason: decisionReason || "", blockedPath: blockedPath || "" };
         s.permissions.set(requestId, { resolve, request, input });
         push(s, { type: "dash_permission", ...request });
@@ -304,6 +307,7 @@ async function interrupt(id) {
   for (const [rid, p] of s.permissions) {
     p.resolve({ behavior: "deny", message: "Interrupted", interrupt: true });
     s.permissions.delete(rid);
+    push(s, { type: "dash_permission_done", requestId: rid, behavior: "cancelled" });
   }
   await s.query?.interrupt().catch(() => {});
 }

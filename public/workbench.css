@@ -873,8 +873,10 @@ html.m .sheet-hint { display: none; }
 .mnav-dot { position: absolute; top: 7px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: var(--amber, #e5c07b); box-shadow: 0 0 0 2px var(--wb-side); }
 .mnav-badge {
   position: absolute; top: 4px; left: calc(50% + 4px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
-  background: var(--accent-text); color: var(--wb-side); font: 600 10px/16px var(--sans); text-align: center; letter-spacing: 0; font-style: normal;
+  background: var(--accent-text); color: #fff; font: 600 10px/16px var(--sans); text-align: center; letter-spacing: 0; font-style: normal;
 }
+/* không dùng --wb-side làm màu chữ: liquid glass đặt nó trong suốt, pill mất số */
+html[data-theme="dark"] .mnav-badge { color: #1e2227; }
 .mhead { display: none; }
 .m-back { display: none !important; }
 .term-list .tl-new { display: none; }
@@ -1528,17 +1530,22 @@ html.aurora:not(.glass)[data-theme="dark"] .editors > main.main { --panel: rgba(
   .cm-row-actions { opacity: 1; }
 }
 /* Changes trên điện thoại: mỗi file là một thẻ hai dòng (tên đậm / thư mục mờ), nút ≥40px;
-   ô commit + Commit/Push xuống đáy view, nằm trong tầm ngón cái */
+   ô commit + nút Commit & Push (thay nút Commit; commit riêng / push riêng ở menu ▾) xuống đáy view, nằm trong tầm ngón cái */
 .scm-push { display: none; }
 html.m .scm-commit:not(.hidden) { display: contents; }
 html.m .scm-branch { order: 0; padding: 6px 14px; min-height: 40px; }
 html.m .scm-body { order: 1; padding: 0 8px 8px; gap: 6px; }
 html.m .scm-msg-wrap { order: 2; padding: 8px 10px 0; background: var(--wb-side); border-top: 1px solid var(--wb-border); }
-html.m .scm-msg { min-height: 44px; font-size: 16px; resize: none; }
+html.m .scm-msg { min-height: 44px; padding-right: 46px; font-size: 16px; resize: none; }
+/* nút gợi ý message: tính cả padding 8px 10px của .scm-msg-wrap để nằm trong ô nhập */
+html.m .scm-ai { top: 10px; right: 12px; width: 40px; height: 40px; }
+html.m .scm-ai svg { width: 18px; height: 18px; }
 html.m .scm-commit-row { order: 3; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--wb-side); gap: 8px; }
 html.m .scm-commit-row .btn { min-height: 44px; padding: 0 14px; }
-html.m .scm-push { display: inline-flex; align-items: center; justify-content: center; }
+html.m .scm-commit-btn { display: none; }
+html.m .scm-push { display: inline-flex; flex: 1; align-items: center; justify-content: center; }
 html.m-land .scm-msg { min-height: 36px; height: 36px; }
+html.m-land .scm-ai { top: 8px; height: 36px; }
 html.m-land .scm-commit-row { padding-top: 4px; padding-bottom: 4px; }
 html.m .scm-sec { display: flex; flex-direction: column; gap: 6px; }
 html.m .scm-sec-head { height: 36px; padding: 0 4px; }

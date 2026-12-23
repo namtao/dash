@@ -296,11 +296,7 @@
     }
     if (m.type === "dash_permission") return renderPermission(s, m);
     if (m.type === "dash_permission_done") {
-      const el = $(`[data-perm="${m.requestId}"]`, s.el);
-      if (el) {
-        el.classList.add("done");
-        $(".perm-actions", el).innerHTML = `<span class="faint">${{ allow: "Allowed", allowAlways: "Always allowed", deny: "Denied", cancelled: "Cancelled" }[m.behavior] || m.behavior}</span>`;
-      }
+      settlePerm($(`[data-perm="${m.requestId}"]`, s.el), m.behavior);
       return;
     }
     if (m.type === "dash_commands") {
@@ -343,8 +339,17 @@
     if (current === s.id) setTimeout(() => $(`[data-perm="${m.requestId}"] [data-answer=allow]`, s.el)?.focus(), 50);
   }
 
+  // Đóng thẻ xin quyền: thay các nút bằng kết quả
+  const PERM_LABEL = { allow: "Allowed", allowAlways: "Always allowed", deny: "Denied", cancelled: "Cancelled", expired: "No longer pending" };
+  function settlePerm(el, behavior) {
+    if (!el) return;
+    el.classList.add("done");
+    $(".perm-actions", el).innerHTML = `<span class="faint">${esc(PERM_LABEL[behavior] || behavior)}</span>`;
+  }
+
   async function answerPerm(btn) {
     const box = btn.closest("[data-perm]");
+    if (box.dataset.sending) return; // chạm hai lần: chỉ gửi một câu trả lời
     const s = sessions.get(current);
     const body = { requestId: box.dataset.perm, behavior: btn.dataset.answer };
     if (box.dataset.ask) {
@@ -360,7 +365,18 @@
         body.answers = answers;
       } else body.message = "The user skipped the question";
     } else if (body.behavior === "deny") body.message = $(".perm-reason", box)?.value.trim() || "";
-    await api("POST", `/api/claude/sessions/${s.id}/answer`, body).catch((e) => toast(e.message, "error"));
+    box.dataset.sending = "1";
+    try {
+      await api("POST", `/api/claude/sessions/${s.id}/answer`, body);
+      settlePerm(box, body.behavior); // không chờ tin qua socket: trên điện thoại socket có thể vừa chết
+    } catch (e) {
+      if (e.status !== 409) return toast(e.message, "error");
+      // Đã trả lời ở máy khác hoặc bị dừng mà máy này lỡ tin: lấy lại phần lỡ để hiện đúng kết quả
+      await sync(s);
+      if (!box.classList.contains("done")) settlePerm(box, "expired");
+    } finally {
+      delete box.dataset.sending;
+    }
   }
 
   // ---------- khung panel ----------
@@ -972,7 +988,9 @@
 
   W.on("ready", async () => {
     models = await api("GET", "/api/claude/models").catch(() => [{ value: "", label: "Default" }]);
-    if (W.layout.showAux) mount();
+    // Điện thoại: mobile.js có thể đã mở panel trong lúc chờ models. Dựng lại là gắn sự kiện hai lần (một chạm gửi hai lần)
+    if (root) paintHeader();
+    else if (W.layout.showAux) mount();
     scheduleUsage();
   });
 })();
