@@ -185,7 +185,7 @@ async function commit(dir, message, { amend = false, all = false } = {}) {
 
 async function sync(dir, action) {
   const top = await root(dir);
-  const args = { pull: ["pull", "--ff-only"], push: ["push"], fetch: ["fetch", "--all", "--prune"] }[action];
+  const args = { pull: ["pull", "--ff-only", "--prune"], push: ["push"], fetch: ["fetch", "--all", "--prune"] }[action];
   if (!args) throw Object.assign(new Error("Unknown action"), { status: 400 });
   if (action === "push") {
     const up = await git(top, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], { allowFail: true });
@@ -224,13 +224,14 @@ async function commitFiles(dir, hash) {
 
 async function branches(dir) {
   const top = await root(dir);
-  const r = await git(top, ["branch", "-a", "--format=%(refname:short)\x1f%(HEAD)\x1f%(refname)"]);
+  const r = await git(top, ["branch", "-a", "--format=%(refname:short)\x1f%(HEAD)\x1f%(refname)\x1f%(upstream:track)"]);
   return r.stdout
     .split("\n")
     .filter(Boolean)
     .map((l) => {
-      const [name, head, ref] = l.split("\x1f");
-      return { name, current: head === "*", remote: ref.startsWith("refs/remotes/") };
+      const [name, head, ref, track] = l.split("\x1f");
+      // gone: nhánh local có upstream nhưng nhánh đó đã bị xoá trên remote
+      return { name, current: head === "*", remote: ref.startsWith("refs/remotes/"), gone: track === "[gone]" };
     })
     .filter((b) => !b.remote || (b.name.includes("/") && !b.name.endsWith("/HEAD")));
 }

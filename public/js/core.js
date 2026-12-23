@@ -761,7 +761,8 @@ const W = (() => {
   // items: [{ label, detail, value, hint }]; trả về value hoặc chuỗi đã gõ (allowCustom)
   // suggest(q): hàm async trả thêm mục theo chữ đang gõ (vd thư mục con), hiện trước; mục có "complete"
   // thì Tab điền chuỗi đó vào ô nhập.
-  W.quickPick = (items, { placeholder = "", allowCustom = false, initial = "", suggest = null } = {}) =>
+  // later: Promise trả { items, placeholder } để thay danh sách khi có dữ liệu mới hơn (mục đang chọn giữ nguyên)
+  W.quickPick = (items, { placeholder = "", allowCustom = false, initial = "", suggest = null, later = null } = {}) =>
     new Promise((resolve) => {
       const box = $("#palette");
       const input = $("#palette-input");
@@ -770,6 +771,7 @@ const W = (() => {
       let shown = [];
       let extra = [];
       let seq = 0;
+      let closed = false;
       const prev = document.activeElement;
       box.classList.remove("hidden");
       input.placeholder = placeholder;
@@ -817,12 +819,22 @@ const W = (() => {
       };
       const done = (v) => {
         seq++;
+        closed = true;
         box.classList.add("hidden");
         input.oninput = input.onkeydown = list.onmousedown = null;
         document.removeEventListener("mousedown", outside, true);
         prev?.focus?.();
         resolve(v);
       };
+      later?.then((next) => {
+        if (closed || !next) return;
+        const cur = shown[sel]?.value;
+        items = next.items;
+        input.placeholder = next.placeholder;
+        paint();
+        sel = Math.max(0, shown.findIndex((it) => it.value === cur));
+        paint();
+      });
       const outside = (e) => !box.contains(e.target) && done(null);
       input.oninput = () => {
         sel = 0;

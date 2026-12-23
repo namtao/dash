@@ -387,6 +387,9 @@ html.m .fm-hint { display: none; }
 .scm-row:hover { background: var(--wb-hover); }
 .scm-row.sel { background: var(--wb-sel); }
 .scm-row .fname { color: var(--text); }
+/* file thêm mới: tên xanh; đã xoá: tên đỏ gạch ngang (conflict cũng mang chữ U nên loại ra) */
+.scm-row:not([data-kind="conflicts"]):has(.st-add, .st-unt) .fname { color: var(--green); }
+.scm-row:has(.st-del) .fname { color: var(--red-text); text-decoration: line-through; }
 .scm-row .fdir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--faint); }
 .scm-row .scm-actions { display: none; }
 .scm-row:hover .scm-actions { display: flex; }

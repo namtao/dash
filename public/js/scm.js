@@ -218,27 +218,37 @@
   };
 
   async function checkout() {
-    const list = await api("GET", `/api/git/branches?dir=${encodeURIComponent(W.folder)}`).catch(() => []);
-    const name = await W.quickPick(
-      [
-        ...list.map((b) => ({ label: b.name, detail: b.current ? "current" : "", value: b.name })),
-        ...(list.some((b) => !b.current) ? [{ label: "Delete a branch…", detail: "local or remote", value: DELETE }] : []),
-      ],
-      { placeholder: "Switch branch (type a new name to create it)", allowCustom: true }
-    );
+    const dir = W.folder;
+    const load = () => api("GET", `/api/git/branches?dir=${encodeURIComponent(dir)}`);
+    let list = await load().catch(() => []);
+    const items = () => [
+      ...list.map((b) => ({ label: b.name, detail: [b.current && "current", b.gone && "deleted on remote"].filter(Boolean).join(" · "), value: b.name })),
+      ...(list.some((b) => !b.current) ? [{ label: "Delete a branch…", detail: "local or remote", value: DELETE }] : []),
+    ];
+    const placeholder = "Switch branch (type a new name to create it)";
+    // Hiện ngay danh sách đang có, chạy fetch --prune phía sau rồi thay bằng danh sách khớp với remote
+    const update = async () => {
+      const ok = await api("POST", "/api/git/fetch", { dir }).then(() => true, () => false);
+      list = await load().catch(() => list);
+      refresh();
+      return { items: items(), placeholder: ok ? placeholder : "Switch branch (fetch failed, remote branches may be outdated)" };
+    };
+    const updated = update();
+    const name = await W.quickPick(items(), { placeholder: `${placeholder} · updating…`, allowCustom: true, later: updated });
     if (!name) return;
-    if (name === DELETE) return deleteBranch(list);
+    if (name === DELETE) return deleteBranch(() => list, updated);
     const exists = list.some((b) => b.name === name);
     if (await guarded(() => api("POST", "/api/git/checkout", { dir: W.folder, branch: name, create: !exists }), `On ${name}`)) afterBranch();
   }
 
   // Xoá nhánh: chọn nhánh (trừ nhánh đang đứng), rồi chọn xoá local, remote hay cả hai nếu có cả hai phía
-  async function deleteBranch(list) {
-    const picked = await W.quickPick(
-      list.filter((b) => !b.current).map((b) => ({ label: b.name, detail: b.remote ? "remote" : "local", value: b.name })),
-      { placeholder: "Delete branch" }
-    );
+  // getList trả danh sách mới nhất; updated xong (fetch) thì ô chọn đang mở được thay theo
+  async function deleteBranch(getList, updated) {
+    const items = () => getList().filter((b) => !b.current).map((b) => ({ label: b.name, detail: b.remote ? "remote" : b.gone ? "local · deleted on remote" : "local", value: b.name }));
+    const placeholder = "Delete branch";
+    const picked = await W.quickPick(items(), { placeholder, later: updated.then(() => ({ items: items(), placeholder })) });
     if (!picked) return;
+    const list = getList();
     const tail = (n) => n.slice(n.indexOf("/") + 1);
     const b = list.find((x) => x.name === picked);
     const localName = b.remote ? tail(picked) : picked;
@@ -370,6 +380,12 @@
   function refreshDiffTabs() {
     for (const t of diffTabs) t.inst?.reload?.();
   }
+  // Tab diff đang hiện tự cập nhật khi file bị sửa tiếp ở nơi khác (Claude, terminal, editor ngoài)
+  const DIFF_POLL_MS = 2000;
+  const DIFF_POLL_REMOTE_MS = 15000;
+  function pollDiff() {
+    if (document.visibilityState === "visible" && diffTabs.has(W.active)) W.active.inst?.poll?.();
+  }
 
   function openDiff(rel, mode, commit = "") {
     const repo = st?.root || W.folder;
@@ -399,26 +415,56 @@
       <button class="icon" data-d="inline" title="Toggle inline / side by side">${inline ? "◫" : "▤"}</button>
       ${mode === "working" ? `<button class="btn sm" data-d="stage">Stage file</button>` : mode === "staged" ? `<button class="btn sm" data-d="unstage">Unstage file</button>` : ""}
       <button class="btn sm ghost" data-d="open">Open file</button></span></div><div class="code-editor"><div class="loading"><span class="spinner"></span></div></div>`;
-    const s = { editor: null, orig: null, mod: null, saved: "", disposed: false };
-    async function load() {
+    // last: nội dung hai bên đang hiện, để lần đọc lại sau chỉ vẽ khi có thay đổi
+    const s = { editor: null, orig: null, mod: null, saved: "", last: null, loadedAt: 0, disposed: false };
+    let loading = null;
+    let again = false;
+    // Mỗi lúc chỉ một lần đọc; gọi thêm khi đang đọc thì đọc lại một lần nữa sau đó
+    function load() {
+      if (loading) {
+        again = true;
+        return loading;
+      }
+      loading = (async () => {
+        do {
+          again = false;
+          await loadOnce();
+          s.loadedAt = Date.now();
+        } while (again && !s.disposed);
+      })().finally(() => (loading = null));
+      return loading;
+    }
+    async function loadOnce() {
+      const version = s.mod?.getVersionId();
+      const saved = s.saved;
       let d;
       try {
         d = await api("GET", `/api/git/diff?dir=${encodeURIComponent(repo)}&path=${encodeURIComponent(rel)}&mode=${mode}&commit=${commit}`);
       } catch (e) {
-        $(".code-editor", host).innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+        // Đang hiện diff thì giữ nguyên, lần đọc sau thử lại
+        if (!s.last && !s.disposed) $(".code-editor", host).innerHTML = `<div class="empty">${esc(e.message)}</div>`;
         return;
       }
+      if (s.disposed) return;
+      // Người dùng vừa gõ hoặc lưu trong lúc chờ: kết quả này đã cũ, để lần đọc sau
+      if (s.mod && (s.mod.getVersionId() !== version || s.saved !== saved)) return;
       if (d.binary) {
+        if (inst.isDirty()) return;
+        dropEditor();
+        s.last = null;
         $(".code-editor", host).innerHTML = `<div class="empty">Binary file</div>`;
         return;
       }
+      const modified = d.modified ?? "";
+      if (s.last && s.last.original === d.original && s.last.modified === modified) return;
       // Điện thoại: diff một cột của mobile-diff.js, chỉ để xem (sửa thì bấm Open file)
       if (phone) {
         const el = $(".code-editor", host);
         const y = el.scrollTop;
         el.classList.add("pdiff");
-        const n = W.mobileDiff.render(el, d.original, d.modified ?? "");
+        const n = W.mobileDiff.render(el, d.original, modified);
         el.scrollTop = y;
+        s.last = { original: d.original, modified };
         tab.badge = n ? String(n) : "";
         W.paintTabs();
         return;
@@ -429,7 +475,9 @@
       if (!s.editor) {
         $(".code-editor", host).innerHTML = "";
         s.orig = monaco.editor.createModel(d.original, lang);
-        s.mod = monaco.editor.createModel(d.modified ?? "", lang);
+        s.mod = monaco.editor.createModel(modified, lang);
+        s.saved = s.mod.getValue();
+        s.last = { original: d.original, modified };
         s.editor = monaco.editor.createDiffEditor($(".code-editor", host), {
           theme: W.monacoTheme(),
           automaticLayout: true,
@@ -458,10 +506,25 @@
           }
         });
       } else {
-        s.orig.setValue(d.original);
-        if (!inst.isDirty()) s.mod.setValue(d.modified ?? "");
+        const dirty = inst.isDirty() && s.mod.getValue() !== modified;
+        if (dirty && s.last.original === d.original) return;
+        const view = s.editor.saveViewState();
+        if (s.last.original !== d.original) s.orig.setValue(d.original);
+        // Đang sửa dở thì giữ bên phải; hết sửa dở thì lần đọc sau mới thay
+        if (!dirty) {
+          if (s.mod.getValue() !== modified) s.mod.setValue(modified);
+          s.saved = s.mod.getValue();
+        }
+        s.last = { original: d.original, modified: dirty ? s.last.modified : modified };
+        s.editor.restoreViewState(view);
+        W.markDirty();
       }
-      s.saved = d.modified ?? "";
+    }
+    function dropEditor() {
+      s.editor?.dispose();
+      s.orig?.dispose();
+      s.mod?.dispose();
+      s.editor = s.orig = s.mod = null;
     }
     host.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-d]");
@@ -489,11 +552,19 @@
       layout: () => s.editor?.layout(),
       focus: () => s.editor?.getModifiedEditor().focus(),
       reload: load,
+      // Gọi định kỳ khi tab đang hiện; commit cũ không đổi nên không cần đọc lại
+      poll() {
+        if (mode === "commit" || loading || host.offsetParent === null) return;
+        if (W.isRemote(repo) && Date.now() - s.loadedAt < DIFF_POLL_REMOTE_MS) return;
+        load();
+      },
       async save() {
         if (mode !== "working" || !s.mod) return true;
+        // Chữ gõ thêm trong lúc chờ ghi vẫn tính là chưa lưu, để lần tự cập nhật không đè mất
+        const content = s.mod.getValue();
         try {
-          await api("PUT", "/api/files/write", { path: join(repo, rel), content: s.mod.getValue() });
-          s.saved = s.mod.getValue();
+          await api("PUT", "/api/files/write", { path: join(repo, rel), content });
+          s.saved = content;
           W.markDirty();
           refresh();
           return true;
@@ -505,9 +576,7 @@
       dispose() {
         s.disposed = true;
         diffTabs.delete(tab);
-        s.editor?.dispose();
-        s.orig?.dispose();
-        s.mod?.dispose();
+        dropEditor();
       },
     };
     load();
@@ -541,7 +610,14 @@
   W.onMsg("term.history", (m) => /^\s*(git|gh)\b/.test(m.entry?.cmd || "") && (refresh(), refreshDiffTabs(), (log = null)));
   W.on("ready", refresh);
   W.on("icons", () => root && paint());
-  W.on("tab", () => markActive(true));
-  window.addEventListener("focus", () => refresh());
+  W.on("tab", () => {
+    markActive(true);
+    pollDiff();
+  });
+  window.addEventListener("focus", () => {
+    refresh();
+    pollDiff();
+  });
+  setInterval(pollDiff, DIFF_POLL_MS);
   setInterval(() => document.visibilityState === "visible" && refresh(), 15000);
 })();
