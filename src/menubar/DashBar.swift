@@ -1191,7 +1191,8 @@ struct MonthGrid: View {
         ForEach(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], id: \.self) { w in
           Text(w).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
         }
-        ForEach(0..<month.firstWeekday, id: \.self) { _ in Color.clear.frame(height: 30) }
+        // id âm: trùng id với ô ngày (1...31) thì LazyVGrid vẽ mất ngày đầu tháng
+        ForEach(-month.firstWeekday..<0, id: \.self) { _ in Color.clear.frame(height: 30) }
         ForEach(month.days) { c in cell(c) }
       }
     }
